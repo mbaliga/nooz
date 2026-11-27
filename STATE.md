@@ -2104,6 +2104,48 @@ respect as the CI-caught log above.
   weights snap; whether they carry ligatures is unchecked; new strings are
   English-only until translated; the Robolectric suites could not run in the
   build sandbox (Maven Central 429), so CI is their first run.
+- **D62 — Flash is a ticker and a deck, Cast works, sizes have names again, and
+  page turn turns pages (2026-11-27).** From the owner's device and screenshots.
+  **Cast never worked in a release build.** Its dictionary was bundled as
+  `kokoro_lexicon_us.tsv.gz`; the Android build unpacks an asset named `.gz` and
+  ships it as `kokoro_lexicon_us.tsv`, so `assets.open("...tsv.gz")` found nothing
+  and the card said "pronunciation dictionary didn't load". Found by opening the
+  release `.aab`, not by reading the code, which looked fine. The asset is now
+  `.tsv.bin`, the loader checks the gzip magic bytes rather than assuming, and
+  `AssetPackagingTest` fails on any `*.gz` asset. Separately, Cast on the Stand
+  said "Open an article to narrate it", because no article is ever open there; it
+  now reads a short briefing of the day's lead stories. **Audio correctness after
+  the dictionary loads is still unverified on a device.**
+  **Nooz Flash** asked a model to squeeze the day into ten words and expanded into
+  every headline on "go deeper"; it needed a download or a key and often echoed
+  the headlines back. It is now a slim live ticker of the stories **two or more of
+  the reader's own sources carry** (`FlashDesk`, over `StoryClustering`), which
+  opens a deck: one story per screen, trimmed to about 15 seconds, the sources
+  that carried it named, and a last card that says it is the last and states its
+  denominator. One rule, stated on the strip, nothing scored for engagement, no
+  push: "as it comes in" means as the app's own refresh brings items in. It
+  stands still when system animations are off. No model, key or network, so the
+  digest path was removed from the view model, the Stand card and `AppContainer`
+  (the inference module still has `digest()`, now unused). Grouping is the
+  existing headline-word heuristic and can miss pairings or over-merge, which is
+  why the sources are always shown. The web reader's Flash is not changed.
+  **Reading settings:** Rice / Peanut / Almond are back as quick picks over the
+  size slider (D60 had replaced them); they set the same multiplier. The owner's
+  message said "raisin"; the code and the owner's earlier mock say Peanut.
+  **Page turn** was the list scrolling by a screen per tap. It is now measured
+  pages (`PagePlanner`, whole lines, a paragraph carries over) in a pager whose
+  departing page hinges at its left edge over a shadow, like the web newspaper's
+  turn. Taps and vertical swipes turn pages; sideways drags still open the Stand
+  and Settings. Long-press definitions and loaded-language marks still work
+  (each run is a `LensAnnotatedParagraph`); the mid-article reading aside is not
+  shown in this mode, and a mark that straddles a page break is only marked
+  where its trigger word is. The spine stays on the left for right-to-left
+  languages. TalkBack gets next/previous page actions and "page N of M".
+  `FlashDesk` and `PagePlanner` are pure with 23 tests (239 in `:core:model`,
+  run here); none of the Compose is device-verified, so CI's assemble and lint
+  are its only compile check and the first real look is the next build.
+  New strings are English-only until translated; they are new keys so no
+  language keeps the old "ten words" claim.
 
 ## Schema versions
 - Data model: **v2**, materialized in Room (`SourceEntity`, `ItemEntity`,

@@ -94,6 +94,9 @@
     <string name="reader_end_of_article">End of article</string>
     <string name="reader_next">Next ›</string>
     <string name="reader_loading">Loading article</string>
+    <string name="reader_page_next">Next page</string>
+    <string name="reader_page_previous">Previous page</string>
+    <string name="reader_page_position">Page %1$d of %2$d</string>
     <string name="reader_full_story">Read the full story at the source ↗</string>
     <string name="reader_back_to_stand">Back to the stand</string>
     <string name="reader_open_settings">Open reader settings</string>
