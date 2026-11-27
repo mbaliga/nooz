@@ -1,23 +1,31 @@
 package xyz.mdhv.riverwip.feature.reader
 
+import android.animation.ValueAnimator
 import android.media.MediaPlayer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
-import androidx.compose.animation.AnimatedVisibility
+import android.text.format.DateUtils
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FlashOff
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RecordVoiceOver
@@ -28,7 +36,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -41,37 +51,45 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import xyz.mdhv.riverwip.design.DisplayFontFamily
 import xyz.mdhv.riverwip.design.R as DesignR
 import xyz.mdhv.riverwip.design.SectionHeading
 import xyz.mdhv.riverwip.design.Tokens
 import xyz.mdhv.riverwip.inference.Provenance
+import xyz.mdhv.riverwip.model.FlashDesk
+import xyz.mdhv.riverwip.model.Item
 import java.io.File
 import java.util.Locale
 
 /**
- * Nooz Flash (owner's #6, then owner's follow-up "it's unfindable"): today's
- * flowed headlines, compressed to 10 words or fewer. A bolt mark and a
- * bordered card give it a distinct silhouette on the Stand — plain muted
- * body text read as ordinary chrome, easy to scroll straight past. Never
- * fetched automatically — the reader taps for it, same "explicit consent"
- * contract every other generation in this app follows. "Go deeper" doesn't
- * call the model a second time; it just reveals the real headline list the
- * flash line was compressed from, so the honest source is always one tap
- * away, never a second, ungrounded generation. "Play" reads the flash line
- * aloud via the device's own on-device text-to-speech engine — no network,
- * matching the feature's on-device-first stance.
+ * Nooz Flash: a live ticker of the stories that matter, opening into a deck of
+ * one story per screen.
  *
- * Owner's report: the "not configured" state read as broken, a dead-end card
- * with no way forward. Its hint is now the actual door, not just a pointer to
- * one — tapping it opens Settings' Reader intelligence section directly
- * ([onOpenSetup]) rather than leaving the reader to find the menu themselves.
+ * It used to ask a language model to squeeze the whole day into ten words and
+ * then, on "go deeper", expanded the card into every headline at once. That
+ * needed a downloaded model or an API key, often just showed the headlines back,
+ * and was one tall box rather than a news flash. Now:
+ *
+ *  - The **ticker** is a slim tape of the stories two or more of the reader's
+ *    own sources are carrying ([FlashDesk] holds the rule; the strip says it out
+ *    loud). It updates as feeds bring items in. Nothing pushes or notifies: the
+ *    app still never interrupts, so "as it comes in" means as the app's own
+ *    refresh brings it in.
+ *  - Tapping it opens the **deck**: one story per screen, trimmed to something
+ *    that reads in about 15 seconds, with the sources that carried it named. The
+ *    deck has an explicit last card, never an endless feed.
+ *
+ * No model, no key and no network are involved, so there is nothing to set up.
+ * The ticker stands still for readers who have turned animations off.
  */
 @Composable
-fun FlashCard(vm: ReaderViewModel, onOpenSetup: () -> Unit, modifier: Modifier = Modifier) {
-    CardShell(modifier) { FlashCardBody(vm, onOpenSetup) }
+fun FlashCard(vm: ReaderViewModel, onOpenItem: (Item) -> Unit, modifier: Modifier = Modifier) {
+    CardShell(modifier) { FlashCardBody(vm, onOpenItem) }
 }
 
 /** Shared bordered/rounded shell for the Stand's Flash/Cast slot (owner: "same visual slot Flash occupies today") — one silhouette whether it holds one piece or both. */
@@ -87,118 +105,233 @@ private fun CardShell(modifier: Modifier = Modifier, content: @Composable Column
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FlashCardBody(vm: ReaderViewModel, onOpenSetup: () -> Unit) {
-    val state by vm.flashState.collectAsStateWithLifecycle()
-    var expanded by remember { mutableStateOf(false) }
+private fun FlashCardBody(vm: ReaderViewModel, onOpenItem: (Item) -> Unit) {
+    val desk by vm.flashDesk.collectAsStateWithLifecycle()
+    val titles by vm.sourceTitles.collectAsStateWithLifecycle()
+    var deckOpen by remember { mutableStateOf(false) }
 
-    // A crossed-out bolt reads at a glance, without a tap first (owner's
-    // ask): "not configured" is knowable upfront (see ReaderViewModel's
-    // own preflight check), so the icon should say so immediately rather
-    // than waiting for the reader to tap and be told in text alone.
-    // Crossed-out bolt for anything the reader can't act on right now: an
-    // unconfigured provider, or Flash itself being "coming soon" in this build.
-    val notConfigured = state is FlashUiState.ComingSoon ||
-        (state as? FlashUiState.Unavailable)?.needsSetup == true
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.Spacing.xs)) {
         Icon(
-            if (notConfigured) Icons.Filled.FlashOff else Icons.Filled.FlashOn,
+            Icons.Filled.FlashOn,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.size(18.dp),
         )
         SectionHeading("Nooz Flash", color = MaterialTheme.colorScheme.onBackground)
     }
-    when (val s = state) {
-        is FlashUiState.ComingSoon -> Text(
-            stringResource(DesignR.string.flash_coming_soon),
+
+    if (desk.deck.isEmpty()) {
+        Text(
+            stringResource(DesignR.string.flash_ticker_empty),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = Tokens.Spacing.xxs),
         )
-        is FlashUiState.Idle -> Row(
-            modifier = Modifier
+    } else {
+        val openLabel = stringResource(DesignR.string.flash_open_deck)
+        // Animations switched off in system settings: stand still on the lead
+        // story instead of scrolling.
+        val animated = remember { ValueAnimator.areAnimatorsEnabled() }
+        Column(
+            Modifier
                 .fillMaxWidth()
-                .clickable(onClickLabel = stringResource(DesignR.string.flash_action_compress)) { vm.requestFlash() }
+                .clickable(onClickLabel = openLabel) { deckOpen = true }
                 .padding(top = Tokens.Spacing.xxs),
-            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                stringResource(DesignR.string.flash_tap_to_compress),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        is FlashUiState.Loading -> Row(
-            modifier = Modifier.padding(top = Tokens.Spacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Tokens.Spacing.sm),
-        ) {
-            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-            Text(
-                stringResource(DesignR.string.flash_compressing),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        is FlashUiState.Ready -> {
-            Text(
-                s.flash,
-                style = MaterialTheme.typography.headlineSmall.copy(fontFamily = DisplayFontFamily),
-                modifier = Modifier.padding(top = Tokens.Spacing.xxs),
-            )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.Spacing.sm)) {
-                val provenanceLabel = if (s.provenance == Provenance.NATIVE) "on-device" else "cloud (your key)"
-                val provenanceColor = if (s.provenance == Provenance.NATIVE) Tokens.Color.provenanceNative else Tokens.Color.provenanceCloud
-                Text(provenanceLabel, style = MaterialTheme.typography.labelSmall, color = provenanceColor)
-                Text(
-                    if (expanded) "Hide the headlines" else "Go deeper",
-                    style = MaterialTheme.typography.labelMedium,
+            when {
+                desk.ticker.isEmpty() -> Text(
+                    stringResource(DesignR.string.flash_ticker_none_corroborated),
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable { expanded = !expanded },
                 )
-                Spacer(Modifier.weight(1f))
-                PlayTextButton(text = s.flash, playLabel = "Read the flash aloud")
+                animated -> Text(
+                    desk.ticker.joinToString(TICKER_SEPARATOR) { it.lead.title.trim() },
+                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = DisplayFontFamily),
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1_000, velocity = 40.dp),
+                )
+                else -> Text(
+                    if (desk.ticker.size > 1) {
+                        stringResource(DesignR.string.flash_ticker_static, desk.ticker.first().lead.title.trim(), desk.ticker.size - 1)
+                    } else {
+                        desk.ticker.first().lead.title.trim()
+                    },
+                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = DisplayFontFamily),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
-            AnimatedVisibility(expanded) {
-                Column(Modifier.padding(top = Tokens.Spacing.xs)) {
-                    for (headline in s.headlines) {
-                        Text(
-                            headline,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = Tokens.Spacing.xxs),
-                        )
-                    }
-                }
-            }
-        }
-        is FlashUiState.Unavailable -> Column(Modifier.padding(top = Tokens.Spacing.xxs)) {
-            Text(
-                s.reason,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (s.needsSetup) {
+            Row(
+                Modifier.fillMaxWidth().padding(top = Tokens.Spacing.xxs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // The rule, stated where it applies, so "important" is something
+                // the reader can check rather than take on trust.
                 Text(
-                    stringResource(DesignR.string.flash_setup_link),
+                    stringResource(DesignR.string.flash_ticker_rule),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    stringResource(DesignR.string.flash_see_all, desk.storyCount),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier
-                        .clickable(onClickLabel = stringResource(DesignR.string.flash_action_setup)) { onOpenSetup() }
-                        .padding(top = Tokens.Spacing.xxs),
                 )
             }
+        }
+    }
+
+    if (deckOpen) {
+        FlashDeckDialog(
+            desk = desk,
+            titles = titles,
+            onClose = { deckOpen = false },
+            onOpenItem = { item ->
+                deckOpen = false
+                onOpenItem(item)
+            },
+        )
+    }
+}
+
+private const val TICKER_SEPARATOR = "   \u2022   "
+
+/** Full-screen deck: one story per screen, swipe up for the next, a last card that says it is the last. */
+@Composable
+private fun FlashDeckDialog(
+    desk: FlashDesk.Desk,
+    titles: Map<String, String>,
+    onClose: () -> Unit,
+    onOpenItem: (Item) -> Unit,
+) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            val pager = rememberPagerState { desk.deck.size + 1 }
+            Box(Modifier.fillMaxSize()) {
+                VerticalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
+                    if (page < desk.deck.size) {
+                        FlashStoryPage(
+                            story = desk.deck[page],
+                            position = page + 1,
+                            total = desk.deck.size,
+                            titles = titles,
+                            onOpenItem = onOpenItem,
+                        )
+                    } else {
+                        FlashEndPage(desk = desk, onClose = onClose)
+                    }
+                }
+                IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).padding(Tokens.Spacing.xs)) {
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(DesignR.string.flash_close))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FlashStoryPage(
+    story: FlashDesk.Story,
+    position: Int,
+    total: Int,
+    titles: Map<String, String>,
+    onOpenItem: (Item) -> Unit,
+) {
+    val lead = story.lead
+    val summary = FlashDesk.readable(lead.summary)
+    val spoken = if (summary.isBlank()) lead.title else "${lead.title}. $summary"
+    val seconds = FlashDesk.readSeconds("${lead.title} $summary")
+    val names = story.sourceIds.map { titles[it] ?: it }
+    val whenText = DateUtils.getRelativeTimeSpanString(
+        story.publishedAt,
+        System.currentTimeMillis(),
+        DateUtils.MINUTE_IN_MILLIS,
+    ).toString()
+
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = Tokens.Spacing.lg, vertical = Tokens.Spacing.xxl),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            stringResource(DesignR.string.flash_card_position, position, total, seconds),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(Tokens.Spacing.md))
+        Text(lead.title.trim(), style = MaterialTheme.typography.headlineMedium.copy(fontFamily = DisplayFontFamily))
+        if (summary.isNotBlank()) {
+            Spacer(Modifier.height(Tokens.Spacing.md))
+            Text(summary, style = MaterialTheme.typography.bodyLarge)
+        }
+        Spacer(Modifier.height(Tokens.Spacing.md))
+        // Who carried it is the whole basis for it being here, so it is always shown.
+        Text(
+            if (names.size >= 2) {
+                stringResource(DesignR.string.flash_card_carried, names.joinToString(", "))
+            } else {
+                stringResource(DesignR.string.flash_card_source_time, names.firstOrNull().orEmpty(), whenText)
+            },
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(
+            Modifier.fillMaxWidth().padding(top = Tokens.Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = { onOpenItem(lead) }) {
+                Text(stringResource(DesignR.string.flash_card_read), fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.weight(1f))
+            PlayTextButton(text = spoken, playLabel = stringResource(DesignR.string.flash_card_listen))
+        }
+        Spacer(Modifier.height(Tokens.Spacing.lg))
+        Text(
+            stringResource(DesignR.string.flash_card_swipe),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun FlashEndPage(desk: FlashDesk.Desk, onClose: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = Tokens.Spacing.lg, vertical = Tokens.Spacing.xxl),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            stringResource(DesignR.string.flash_end_title),
+            style = MaterialTheme.typography.headlineMedium.copy(fontFamily = DisplayFontFamily),
+        )
+        Spacer(Modifier.height(Tokens.Spacing.md))
+        // The denominator: every story in the window and the sources behind them,
+        // never "all the news".
+        Text(
+            if (desk.storyCount > desk.deck.size) {
+                stringResource(DesignR.string.flash_end_capped, desk.deck.size, desk.storyCount, desk.sourceCount)
+            } else {
+                stringResource(DesignR.string.flash_end_all, desk.sourceCount, desk.storyCount)
+            },
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        TextButton(onClick = onClose, modifier = Modifier.padding(top = Tokens.Spacing.md)) {
+            Text(stringResource(DesignR.string.flash_close), fontWeight = FontWeight.Bold)
         }
     }
 }
 
 /**
  * Nooz Cast's own card (owner: a natural on-device narrator, own gate, own
- * icon). Same silhouette and state-machine shape as [FlashCardBody] on
- * purpose — the reader learns one card idiom and both features read it.
+ * icon). On the Stand no article is open, so it reads a short briefing of the
+ * day's lead stories; [ReaderViewModel.requestCast] narrates the open article
+ * when there is one.
  */
 @Composable
 private fun CastCardBody(vm: ReaderViewModel, onOpenSetup: () -> Unit) {
@@ -218,12 +351,12 @@ private fun CastCardBody(vm: ReaderViewModel, onOpenSetup: () -> Unit) {
         is CastUiState.Idle -> Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClickLabel = stringResource(DesignR.string.cast_action_narrate)) { vm.requestCast() }
+                .clickable(onClickLabel = stringResource(DesignR.string.cast_action_briefing)) { vm.requestCast() }
                 .padding(top = Tokens.Spacing.xxs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                stringResource(DesignR.string.cast_tap_to_hear),
+                stringResource(DesignR.string.cast_tap_to_hear_briefing),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
@@ -236,7 +369,7 @@ private fun CastCardBody(vm: ReaderViewModel, onOpenSetup: () -> Unit) {
         ) {
             CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
             Text(
-                stringResource(DesignR.string.cast_narrating),
+                stringResource(DesignR.string.cast_narrating_briefing),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -295,18 +428,19 @@ fun NoozBroadcastCard(
     noozFlashEnabled: Boolean,
     noozCastEnabled: Boolean,
     onOpenSetup: () -> Unit,
+    onOpenItem: (Item) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     when {
         noozFlashEnabled && noozCastEnabled -> CardShell(modifier) {
-            FlashCardBody(vm, onOpenSetup)
+            FlashCardBody(vm, onOpenItem)
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = Tokens.Spacing.sm),
                 color = MaterialTheme.colorScheme.outlineVariant,
             )
             CastCardBody(vm, onOpenSetup)
         }
-        noozFlashEnabled -> FlashCard(vm = vm, onOpenSetup = onOpenSetup, modifier = modifier)
+        noozFlashEnabled -> FlashCard(vm = vm, onOpenItem = onOpenItem, modifier = modifier)
         noozCastEnabled -> CastCard(vm = vm, onOpenSetup = onOpenSetup, modifier = modifier)
     }
 }

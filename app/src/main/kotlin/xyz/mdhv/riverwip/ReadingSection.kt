@@ -31,7 +31,9 @@ import xyz.mdhv.riverwip.model.AppSettings
 import xyz.mdhv.riverwip.model.ReaderAlign
 import xyz.mdhv.riverwip.model.ReaderTransition
 import xyz.mdhv.riverwip.model.ReaderTypeBounds
+import xyz.mdhv.riverwip.model.TextScale
 import xyz.mdhv.riverwip.design.R as DesignR
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -74,6 +76,25 @@ internal fun ReadingSection(settings: AppSettings, vm: SettingsViewModel) {
                 onValueChangeFinished = { vm.setFontScale((scale * 20).roundToInt() / 20f) },
                 valueRange = ReaderTypeBounds.MIN_SCALE..ReaderTypeBounds.MAX_SCALE,
             )
+        }
+
+        // The three named sizes (Rice, Peanut, Almond) as quick picks over the
+        // slider. They are not a second setting: each one just sets the same
+        // multiplier the slider does, and the slider stays for anything between.
+        // A step reads as selected whenever the slider rests on it.
+        val sizeSteps = listOf(
+            TextScale.RICE to stringResource(DesignR.string.reading_size_rice),
+            TextScale.PEANUT to stringResource(DesignR.string.reading_size_peanut),
+            TextScale.ALMOND to stringResource(DesignR.string.reading_size_almond),
+        )
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            sizeSteps.forEachIndexed { i, (step, label) ->
+                SegmentedButton(
+                    selected = abs(settings.fontScale - step.multiplier) < SIZE_STEP_TOLERANCE,
+                    onClick = { vm.setFontScale(step.multiplier) },
+                    shape = SegmentedButtonDefaults.itemShape(i, sizeSteps.size),
+                ) { Text(label) }
+            }
         }
 
         // Font weight — 400..700 in steps of 100.
@@ -153,6 +174,9 @@ internal fun ReadingSection(settings: AppSettings, vm: SettingsViewModel) {
         )
     }
 }
+
+/** The slider moves in 0.05 steps, so a step is "selected" within half of one. */
+private const val SIZE_STEP_TOLERANCE = 0.025f
 
 @Composable
 private fun SliderRow(label: String, value: String, slider: @Composable () -> Unit) {

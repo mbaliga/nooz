@@ -63,24 +63,10 @@ class AppContainer(appContext: Context) {
     val inferenceRouter: InferenceRouter = InferenceRouter(inferenceProviders)
 
     /**
-     * Nooz Flash (owner's #6: "on-device only, BYOK optional") — a narrower
-     * router over the same provider instances as [inferenceRouter], deliberately
-     * excluding Urbana/ML Kit: the flash digest never routes to a general cloud
-     * broker the way the main lens's rewrite can, only the device or a key the
-     * user explicitly typed in themselves.
-     */
-    val flashRouter: InferenceRouter = InferenceRouter(
-        listOfNotNull(
-            inferenceProviders.find { it.id == "local-llama" },
-            inferenceProviders.find { it.id == "byok" },
-        ),
-    )
-
-    /**
      * Nooz Cast (owner: "if the on-device model exists... enable Nooz Cast as
      * well - unless that required a specific TTS model, in which case the
      * same compulsion must exist") — Kokoro is a different model class than
-     * whatever LLM [flashRouter] uses, downloaded and gated independently
+     * the reader-intelligence LLM, downloaded and gated independently
      * through its own catalogue entries, but landing in the same flat
      * `models/` directory [modelCatalogueRepository] downloads everything
      * into (see its own `fileFor()` — files are told apart by name, not by
