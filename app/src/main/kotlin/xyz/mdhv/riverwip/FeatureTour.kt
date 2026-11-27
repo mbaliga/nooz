@@ -40,7 +40,7 @@ private data class TourEntry(val name: Int, val body: Int)
 // values-<locale>/strings.xml and nothing else. See core/design's strings.xml.
 private val TOUR_ENTRIES = listOf(
     TourEntry(DesignR.string.tour_loom_name, DesignR.string.tour_loom_body),
-    TourEntry(DesignR.string.tour_flash_name, DesignR.string.tour_flash_body),
+    TourEntry(DesignR.string.tour_flash_name, DesignR.string.tour_flash_ticker_body),
     TourEntry(DesignR.string.tour_cast_name, DesignR.string.tour_cast_body),
     TourEntry(DesignR.string.tour_clippings_name, DesignR.string.tour_clippings_body),
     TourEntry(DesignR.string.tour_history_name, DesignR.string.tour_history_body),

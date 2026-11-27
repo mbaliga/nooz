@@ -38,7 +38,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -192,6 +194,8 @@ fun ReaderDetailScreen(
 
     val listState = rememberLazyListState()
     val pageTurn = xyz.mdhv.riverwip.design.LocalPageTurn.current
+    // How far through the pages the reader is, reported by [PagedArticle] when page-turn reading is on.
+    var pagedProgress by remember { mutableFloatStateOf(0f) }
     // A Previous/Next tap swaps `item` under this same composable instance —
     // without this, the LazyColumn would keep whatever scroll offset the
     // reader was at (the very bottom, having just reached the end) and open
@@ -241,13 +245,41 @@ fun ReaderDetailScreen(
                     onParkedTap = onParkedTap,
                     onBrightnessDelta = onBrightnessDelta,
                     onThemeFlick = onThemeFlick,
-                )
-                .pageTurnGestures(pageTurn, listState),
+                ),
         ) {
-            LazyColumn(
+            // Page-turn reading is a pager of measured pages with its own turn
+            // gestures; the scrolling layout is the list below. Same header,
+            // image, spinner, fallback and end row either way.
+            if (pageTurn) PagedArticle(
+                item = item,
+                state = state,
+                lensVm = lensVm,
+                showFeedImage = showFeedImages,
+                background = background,
+                paperGrain = paperGrain,
+                header = { m -> ArticleHeader(item = item, topic = topic, sourceTitle = sourceTitles[item.sourceId], modifier = m) },
+                feedImage = { m ->
+                    FeedImage(
+                        imageUrl = item.imageUrl,
+                        declaredNsfw = item.declaredNsfw,
+                        hideNsfw = hideNsfwImages,
+                        style = imageStyle,
+                        modifier = m,
+                    )
+                },
+                loading = { ArticleLoading() },
+                fallback = { fb -> ArticleFallback(fb, item) },
+                endOfArticle = {
+                    EndOfArticleRow(
+                        hasPrevious = previousItem != null,
+                        hasNext = nextItem != null,
+                        onPrevious = { previousItem?.let { vm.openItem(it) } },
+                        onNext = { nextItem?.let { vm.openItem(it) } },
+                    )
+                },
+                onProgress = { pagedProgress = it },
+            ) else LazyColumn(
                 state = listState,
-                // Page-turn mode moves only by whole pages (see pageTurnGestures).
-                userScrollEnabled = !pageTurn,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     start = Tokens.Spacing.md,
@@ -262,49 +294,12 @@ fun ReaderDetailScreen(
                     // Owner's Paper mock: the body begins at the screen's centre,
                     // with the title sitting just above it — so the header block
                     // fills the top ~half and its content bottoms out at centre.
-                    Column(
+                    ArticleHeader(
+                        item = item,
+                        topic = topic,
+                        sourceTitle = sourceTitles[item.sourceId],
                         modifier = Modifier.fillParentMaxHeight(0.48f),
-                        verticalArrangement = Arrangement.spacedBy(Tokens.Spacing.xs, Alignment.Bottom),
-                    ) {
-                        // Colour never alone: the dominant topic, named.
-                        Text(
-                            topic.placeholderLabel,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = topic.toComposeColor(),
-                        )
-                        Text(item.title, style = MaterialTheme.typography.displayLarge)
-                        val author = item.author
-                        val sourceTitle = sourceTitles[item.sourceId]
-                        // Source left, author right — but real bylines run long
-                        // (a live blog can list four names). Each takes half the
-                        // width and wraps/ellipsises within it, so a long author
-                        // never collides with the source (owner: alignment bug).
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(Tokens.Spacing.sm),
-                            verticalAlignment = Alignment.Top,
-                        ) {
-                            Text(
-                                sourceTitle ?: "",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (!author.isNullOrBlank()) {
-                                Text(
-                                    author,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.End,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                        }
-                    }
+                    )
                 }
                 // The feed's own hero image (owner's ask), where it supplied
                 // one — right under the headline block, above the body.
@@ -324,17 +319,7 @@ fun ReaderDetailScreen(
                     }
                 }
                 when (val s = state) {
-                    is ArticleUiState.Loading -> item {
-                        val loading = stringResource(DesignR.string.reader_loading)
-                        Box(Modifier.fillMaxWidth().padding(top = Tokens.Spacing.xxl), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.semantics {
-                                    contentDescription = loading
-                                    liveRegion = LiveRegionMode.Polite
-                                },
-                            )
-                        }
-                    }
+                    is ArticleUiState.Loading -> item { ArticleLoading() }
                     is ArticleUiState.Loaded -> {
                         // The aside breaks up roughly the middle of the piece,
                         // a stable, deterministic spot -- the way a real
@@ -368,33 +353,7 @@ fun ReaderDetailScreen(
                             }
                         }
                     }
-                    is ArticleUiState.Fallback -> item {
-                        // Some feeds (aggregators like Google News especially)
-                        // only carry a summary, or link to a redirect page we
-                        // can't read through. Present what we have with dignity
-                        // — the summary as the body, then a plain invitation to
-                        // finish at the source — never an apologetic error line
-                        // (owner: stubs read as broken).
-                        Column(verticalArrangement = Arrangement.spacedBy(Tokens.Spacing.sm)) {
-                            Text(
-                                s.summary?.takeIf { it.isNotBlank() }
-                                    ?: "This source shares only a short summary in its feed.",
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                            Text(
-                                stringResource(DesignR.string.reader_full_story),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onBackground,
-                                modifier = Modifier
-                                    .clickable {
-                                        context.startActivity(
-                                            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(item.canonicalUrl)),
-                                        )
-                                    }
-                                    .padding(top = Tokens.Spacing.xs),
-                            )
-                        }
-                    }
+                    is ArticleUiState.Fallback -> item { ArticleFallback(s, item) }
                 }
                 item {
                     // The river has banks (brief §3): the article itself has an
@@ -411,7 +370,7 @@ fun ReaderDetailScreen(
             }
 
             // The bottom line: controls floating over a gradient fade of the text.
-            val readingProgress by remember {
+            val listProgress by remember {
                 derivedStateOf {
                     val info = listState.layoutInfo
                     val total = info.totalItemsCount
@@ -419,6 +378,7 @@ fun ReaderDetailScreen(
                     else (((info.visibleItemsInfo.lastOrNull()?.index ?: 0) + 1f) / total).coerceIn(0f, 1f)
                 }
             }
+            val readingProgress = if (pageTurn) pagedProgress else listProgress
             ReaderUtilityBar(
                 state = state,
                 showReadingTime = showReadingTime,
@@ -653,6 +613,101 @@ private fun ProgressDial(progress: Float) {
             topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
             size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke),
             style = Stroke(width = stroke, cap = StrokeCap.Round),
+        )
+    }
+}
+
+/**
+ * The headline block: topic, title, source and author. Shared by the scrolling
+ * layout and the page-turn layout, so the two cannot drift apart.
+ */
+@Composable
+internal fun ArticleHeader(item: Item, topic: Topic, sourceTitle: String?, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(Tokens.Spacing.xs, Alignment.Bottom),
+    ) {
+        // Colour never alone: the dominant topic, named.
+        Text(
+            topic.placeholderLabel,
+            style = MaterialTheme.typography.labelLarge,
+            color = topic.toComposeColor(),
+        )
+        Text(item.title, style = MaterialTheme.typography.displayLarge)
+        val author = item.author
+        // Source left, author right — but real bylines run long
+        // (a live blog can list four names). Each takes half the
+        // width and wraps/ellipsises within it, so a long author
+        // never collides with the source (owner: alignment bug).
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Tokens.Spacing.sm),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Text(
+                sourceTitle ?: "",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (!author.isNullOrBlank()) {
+                Text(
+                    author,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+/** The spinner shown while an article's text loads. */
+@Composable
+internal fun ArticleLoading() {
+    val loading = stringResource(DesignR.string.reader_loading)
+    Box(Modifier.fillMaxWidth().padding(top = Tokens.Spacing.xxl), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator(
+            modifier = Modifier.semantics {
+                contentDescription = loading
+                liveRegion = LiveRegionMode.Polite
+            },
+        )
+    }
+}
+
+/**
+ * What an article shows when only the feed's summary could be had. Some feeds
+ * (aggregators like Google News especially) only carry a summary, or link to a
+ * redirect page we can't read through. Present what we have with dignity — the
+ * summary as the body, then a plain invitation to finish at the source — never
+ * an apologetic error line (owner: stubs read as broken).
+ */
+@Composable
+internal fun ArticleFallback(fallback: ArticleUiState.Fallback, item: Item) {
+    val context = LocalContext.current
+    Column(verticalArrangement = Arrangement.spacedBy(Tokens.Spacing.sm)) {
+        Text(
+            fallback.summary?.takeIf { it.isNotBlank() }
+                ?: "This source shares only a short summary in its feed.",
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Text(
+            stringResource(DesignR.string.reader_full_story),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier
+                .clickable {
+                    context.startActivity(
+                        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(item.canonicalUrl)),
+                    )
+                }
+                .padding(top = Tokens.Spacing.xs),
         )
     }
 }

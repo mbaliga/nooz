@@ -101,7 +101,6 @@ fun RiverApp() {
             clippingRepository = container.clippingRepository,
             settingsRepository = container.settingsRepository,
             todayInHistoryRepository = container.todayInHistoryRepository,
-            flashRouter = container.flashRouter,
             ttsProvider = container.ttsProvider,
         ),
     )
