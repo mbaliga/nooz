@@ -1,6 +1,7 @@
 package xyz.mdhv.riverwip.inference.local.kokoro
 
 import android.content.Context
+import java.io.BufferedInputStream
 import java.io.IOException
 import java.util.zip.GZIPInputStream
 
@@ -10,7 +11,7 @@ import java.util.zip.GZIPInputStream
  * `misaki`'s bundled `us_gold.json`/`us_silver.json` — ~173k American-English
  * words already spelled in Kokoro's own phoneme alphabet, Apache-2.0
  * licensed, gold entries preferred over silver on overlap. Bundled here
- * gzip-compressed (`assets/kokoro_lexicon_us.tsv.gz`, ~1.2MB) as a flat
+ * gzip-compressed (`assets/kokoro_lexicon_us.tsv.bin`, ~1.2MB) as a flat
  * `word\tphonemes` table; misaki's own POS-dependent homograph entries were
  * collapsed to their `DEFAULT` reading at build time (no POS tagger ships in
  * this app) and case-variant entries misaki auto-derives at import time are
@@ -26,15 +27,25 @@ class KokoroLexicon(private val context: Context) {
 
     private fun load(): Map<String, String> {
         val map = HashMap<String, String>(200_000)
-        // AssetManager.open() throws with just the bare asset name as its
-        // message on a miss (e.g. a build that dropped the packaged asset) --
-        // on its own that surfaces straight up to the Cast card as an
-        // unexplained filename (see LocalKokoroTtsProvider.synthesize's
-        // runCatching), so a genuine failure here gets a message that says
-        // what actually happened instead.
+        // Two ways this used to fail with the same unexplained message, both
+        // from the packager rather than the code:
+        //  - The file was named *.tsv.gz. The Android build treats a .gz asset
+        //    as something to unpack, ships it as plain kokoro_lexicon_us.tsv,
+        //    and drops the .gz from the name, so open("...tsv.gz") found
+        //    nothing and Nooz Cast could never narrate from a release build.
+        //    The asset is now named *.tsv.bin, which nothing rewrites.
+        //  - So that a future packager that does unpack it cannot break this
+        //    again, the bytes are checked rather than assumed: gzip's two magic
+        //    bytes mean gunzip, anything else is read as the plain table.
+        // A genuine failure still gets a message that says what happened,
+        // instead of surfacing a bare filename on the Cast card.
         try {
-            context.assets.open(ASSET_NAME).use { raw ->
-                GZIPInputStream(raw).bufferedReader(Charsets.UTF_8).useLines { lines ->
+            BufferedInputStream(context.assets.open(ASSET_NAME)).use { raw ->
+                raw.mark(2)
+                val gzipped = raw.read() == 0x1f && raw.read() == 0x8b
+                raw.reset()
+                val text = if (gzipped) GZIPInputStream(raw) else raw
+                text.bufferedReader(Charsets.UTF_8).useLines { lines ->
                     for (line in lines) {
                         val tab = line.indexOf('\t')
                         if (tab <= 0) continue
@@ -71,6 +82,6 @@ class KokoroLexicon(private val context: Context) {
     fun letterName(letter: Char): String? = entries[letter.uppercaseChar().toString()]
 
     private companion object {
-        const val ASSET_NAME = "kokoro_lexicon_us.tsv.gz"
+        const val ASSET_NAME = "kokoro_lexicon_us.tsv.bin"
     }
 }
