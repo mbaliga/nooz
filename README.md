@@ -62,6 +62,6 @@ not built (except an iOS companion shell of the web reader, `apple/`, unverified
 
 Apple platforms: no analytics or crash SDK; the only Apple-side collection is the crash reports Apple itself gathers for TestFlight/App Store builds, which this app neither sends nor reads.
 
-## License
-**RESERVED** — see [`LICENSE.RESERVED`](LICENSE.RESERVED). F-Droid eligibility for
-`foss` is gated on this choice.
+## Licence
+
+Source-available, free for noncommercial use under the [PolyForm Noncommercial License 1.0.0](LICENSE). If you make money with it, you need a commercial licence: see [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md).

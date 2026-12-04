@@ -37,7 +37,7 @@ function pngSize(rel) {
 test('apple-touch-icon is a 180x180 PNG that exists (content-hashed name)', () => {
   const icon = tags('link').find((t) => t.rel === 'apple-touch-icon');
   assert.ok(icon, 'apple-touch-icon link present');
-  // D61: icons are content-hashed (tools/icon/generate.py), so match the pattern.
+  // D67: icons are content-hashed (tools/icon/generate.py), so match the pattern.
   assert.match(icon.href, /^icons\/apple-touch-icon\.[0-9a-f]+\.png$/);
   assert.deepEqual(pngSize(icon.href), [180, 180]);
 });

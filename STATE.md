@@ -15,8 +15,10 @@ Living build state. Updated every session (brief §0).
   sibling session's shared **ai-catalogue/** (open models + free-tier data).
   P7's a11y pass, F-Droid/Play metadata skeleton, and screenshot script are in;
   baseline profiles remain an honestly-logged gap (see P7 section below).
-- **Platforms:** a multi-platform porting plan is written, nothing built: see
-  [`PORTING_PLAN.md`](PORTING_PLAN.md) (proposed D60).
+- **Platforms:** a multi-platform porting plan is written (proposed D65). Thin-client
+  shells of the web reader exist for iOS (D68), Ubuntu Touch (D69) and Linux (D70),
+  none verified on a device; the native ports are not built: see
+  [`PORTING_PLAN.md`](PORTING_PLAN.md).
 
 ---
 
@@ -33,7 +35,7 @@ Living build state. Updated every session (brief §0).
 | §8 | CVD palette | ✅ done + verified (build-failing pairwise test) |
 | P6 | Catalogue sensing layer | ◑ device-side layer complete (remote refresh + local health monitor); CI sentry built but **targets this repo's own mirror, not the real provider-catalogue project** (see below) |
 | P7 | Hardening & release prep | ◑ a11y pass done (+ adversarially reviewed/fixed); F-Droid/Play metadata skeleton + screenshot script done; **baseline profiles honestly not attempted** (see below) |
-| Platforms | Multi-platform porting (Ubuntu Touch, Linux, iOS/iPadOS, macOS, Windows) | iOS companion shell (D63), Ubuntu Touch thin-client shell (D64) and Linux desktop thin client (D65) built, device-unverified; native ports still PLAN: see [`PORTING_PLAN.md`](PORTING_PLAN.md) (D62 proposed) |
+| Platforms | Multi-platform porting (Ubuntu Touch, Linux, iOS/iPadOS, macOS, Windows) | iOS companion shell (D68), Ubuntu Touch thin-client shell (D69) and Linux desktop thin client (D70) built, device-unverified; native ports still PLAN: see [`PORTING_PLAN.md`](PORTING_PLAN.md) (D65 proposed) |
 
 ### Strategy: analytical cores first, then UI
 The brief's load-bearing, correctness-critical logic is pure and lives in
@@ -2045,7 +2047,382 @@ respect as the CI-caught log above.
   can see is the copy that needs a test rather than a glance. 13 tests, 321
   across the build, all passing.
   29 locales complete at 330 strings; Kashmiri 119/330 (36%, up from 31%).
-- **D61 — The owner's revised icon, and one master for every copy of it
+- **D65 — PROPOSED, not ruled: a multi-platform porting plan (2026-10-06).**
+  `PORTING_PLAN.md` plans Ubuntu Touch, Linux, iOS/iPadOS, macOS and Windows, in
+  that order; nothing is built or run. Why: the owner asked for those platforms
+  and `:core:model` is already Android-free (D2). The licence stays RESERVED
+  (direct downloads only, none suggested) and `ai-catalogue/` is untouched. No
+  module is converted until the owner answers the plan's §8 questions.
+
+- **D60 — Selected sources were unfindable once scattered across regions
+  (2026-09-04).** Owner report, with a screenshot: a source turned on from one
+  region tab has no way back into view once you're browsing a different one —
+  the check-circle that marks it "added" only ever appears next to the row you
+  found it under, and nothing lists what's on independent of where it lives in
+  the catalogue.
+  Added a "Selected" filter chip (owner's own sketch) to `EditScreen`'s
+  Sources tab, exclusive with the region chips the same way "All" already is.
+  It surfaces every added source, not only the ones the built-in catalogue
+  happens to know about — a source typed in by URL, matching no starter, used
+  to have no home anywhere in this screen at all; picking "Selected" was the
+  first time it could be found or removed again. `SelectedEntry` pairs each
+  added `Source` with either its real starter `ServiceDef` (so its region
+  still shows) or one built from its own fields for the unmatched case; the
+  synthetic def is never round-tripped back through `toSourceOrNull` to derive
+  an id — the real `Source.id` already known from the DB is what removal uses,
+  so a hash mismatch there can duplicate rather than delete cannot happen.
+  Found and fixed in the same file: `StarterRow`'s remove label was
+  `"Remove ${def.title}"` sitting in an `if (added) "…" else stringResource(…)`
+  expression — a shape `verifyI18n`'s `\bonClickLabel\s*=\s*"` regex can't see,
+  since the quote isn't the token right after `=`. This is a live gap in the
+  guard beyond the `label`/`@Preview` exemptions D59 closed: any conditional or
+  concatenated expression assigning to a matched attribute is invisible to it,
+  which is one of the "zero means zero of what it scans" limits already on
+  record. Fixed by hand this time rather than by widening the regex again —
+  that's a real parser, not a two-line addition, and out of scope for a UI bug
+  fix.
+  Two things this screen still cannot do, left for whoever hits them next:
+  disable a source without removing it (`SourceRepository.setEnabled` exists,
+  has no caller) and see why an unhealthy source is failing beyond the warning
+  icon already there.
+
+- **D61 — Articles still carried syndication/ad boilerplate after sanitizing
+  (2026-09-15).** Owner report, with a screenshot: "links coming through or
+  some sort of ads... the article itself isn't fully clean." `sanitize.js`
+  (web) and jsoup's `ArticleExtractor` (Android) were both already doing real
+  XSS-safety and link-density work, but neither had any notion that a
+  WordPress "The post X appeared first on Y." footer, a "Continue reading →"
+  link's own label, a bare "Advertisement" marker, an excerpt's `[…]`
+  truncation bracket, or a bare trailing tracking URL is filler rather than
+  the writer's own last sentence — all of it is perfectly safe, reasonably
+  short, low-link-density markup, so it sailed through untouched, often as a
+  real clickable link.
+  Root cause was upstream of extraction, not a gap in it: most articles never
+  reach full-text extraction at all (`ArticleUiState.Fallback` on Android, raw
+  feed HTML on web) and even the ones that do inherit the feed's own
+  `content:encoded`/`content` field, which both clients prefer over the
+  shorter `description`/`summary` specifically because it's fuller — and
+  "fuller" is exactly where a feed generator's auto-appended plumbing lives.
+  Fixed with one new boilerplate-fragment stripper per platform —
+  `Html.stripTrailingBoilerplate` (`core/model`) and
+  `web/js/articleBoilerplate.js` (a deliberate parallel implementation, not a
+  shared runtime) — wired into every place the two clients *produce* a
+  summary or cleaned body, rather than every place one is rendered: Android's
+  `FeedParser` (RSS/Atom/Mastodon summaries) and `ArticleExtractor`
+  (`elementText`/`isGoodParagraph`, so a boilerplate-only paragraph never even
+  scores into a container and a glued-on fragment is trimmed off a real one);
+  web's `feeds.js` summaries and `sanitize.js`'s `cleanNode`/new
+  `trimTrailingBoilerplate` (covers both a feed's raw `content:encoded` HTML
+  and whatever the server-side Readability pass leaves behind, since
+  everything HTML-shaped funnels through `sanitizeHtml`/`cleanChildren`).
+  Every pattern is anchored to the true end of the string (`$`), on purpose:
+  substring-anywhere matching would risk eating real prose that merely
+  contains "sponsored" or "read more" mid-sentence, which is worse than the
+  bug being fixed. `sanitize.js`'s own inert-`DOMParser` parsing (documented
+  in its header as the reason nothing executes while parsing untrusted HTML)
+  was left untouched — `cleanChildren` was extracted as a separately callable
+  function instead, so the security-motivated parse step is never bypassed
+  just to make the new cleaning pass testable.
+  **Honest limit, not a bug:** a genuine citation that happens to end a
+  paragraph with a bare, unlabeled URL is indistinguishable from a tracking
+  link with no label, and this deliberately cannot tell them apart — both get
+  removed. In a link-rendered reader a bare trailing URL is overwhelmingly
+  feed plumbing rather than something a reader taps from a phone, so the
+  trade favors removing it. Covered by its own test on both platforms rather
+  than left to be rediscovered as a regression.
+  **A second, narrower limit, found writing the tests rather than the fix:**
+  this repo's pinned `linkedom` (0.18.13, latest available) has a real bug in
+  `DOMParser.parseFromString(html, 'text/html')` for a bare fragment with no
+  `<html>` wrapper — `.body` comes back empty and `.documentElement` silently
+  keeps only the first top-level element, dropping every sibling. Real
+  browsers don't have this bug; `sanitize.test.mjs` builds fixtures via
+  `innerHTML=` on a throwaway, never-attached element instead (a different,
+  correct parse path in the same library version, and not a security
+  regression since these are the test file's own literal strings, never
+  untrusted input) and marks the one test that specifically exercises the
+  public string entry point as `test.todo()` with that explanation attached,
+  rather than deleting the gap silently or leaving it red.
+  Verified: 11 new `web/tests/articleBoilerplate.test.mjs` cases plus 2 new
+  `sanitize.test.mjs` cases, all green (`npm test`: 61 passed, 1 honest
+  `test.todo`, 0 failed); `HtmlTest.kt` (new, 11 cases), `FeedParserTest.kt`
+  (+4 cases) and `ArticleExtractorTest.kt` (+2 cases) all green under the
+  repo's `unitTests` aggregate task; `assembleDebug` (foss + full) still
+  builds clean.
+
+- **D62 — CI's `android` job and the Release workflow were both broken by an
+  upstream package removal, unrelated to any app code (2026-09-15).**
+  Discovered chasing down why a manually-dispatched Release run (building the
+  versionCode 6/0.4.1 AAB) failed, and confirmed the same failure on this very
+  push's own CI run: `android-actions/setup-android@v3`'s default `packages`
+  input is literally `'tools platform-tools'`, and Google has removed the
+  legacy standalone `tools` package from the SDK repository entirely, so the
+  action's own default install now fails outright (`Failed to find package
+  'tools'`, exit 1) before the job ever reaches Gradle — `core-tests` and
+  `web-tests` on the same run stayed green throughout, confirming this was
+  never about the D61 code change, only the SDK setup step every Android job
+  shares. Fixed in both `.github/workflows/ci.yml` and `release.yml` by
+  passing an explicit `packages:` input (`platform-tools build-tools;35.0.0
+  platforms;android-35`, matching this project's own `compileSdk`) instead of
+  the action's broken default — confirmed against the action's own `v3`
+  source (`action.yml`'s default, and `dist/index.js`'s per-package
+  `sdkmanager` install loop) rather than guessed from the error text alone.
+  Verified by a live rerun, not just reasoning about the fix: re-dispatched
+  Release run #12 on the fixed commit and it went green end to end, producing
+  a real signed AAB (`versionCode 6`/`0.4.1`) — confirmed genuinely signed
+  with the release key (`META-INF/NOOZ-REL.RSA`, not a debug cert) and
+  handed to the owner.
+
+- **D63 — Nooz Cast and Nooz Flash audited for completeness; twelve real bugs
+  found and fixed (2026-09-15).** Owner's ask: make sure Cast and Flash are
+  "fully functional... completely built and feature-complete." Both were
+  already real, non-stubbed pipelines (D31's llama.cpp binding, Kokoro's
+  actual ONNX inference) — the question was whether they were *correct*, not
+  whether they were fake. Four independent review passes (Cast's audio
+  pipeline, Flash's routing/native engine, the reader's UI state machines,
+  and DI/settings/wiring), each finding put through adversarial verification
+  from three separate angles (does the code really do this, can a real user
+  actually trigger it, does it matter) before being trusted. Thirteen claims
+  came out of the first pass; twelve survived verification. What follows is
+  every one that did, plus the one that correctly didn't.
+  **Cast (Kokoro TTS):**
+  - `LocalKokoroTtsProvider.synthesizeChunk` indexed the voice-style table by
+    the raw phoneme-token count instead of `count - 1` (Kokoro's own
+    reference implementation, both `kokoro-onnx` and `hexgrad/kokoro`,
+    confirmed independently: `min(length, len(voice)) - 1`). Every ordinary
+    chunk played with the style vector trained for one token more than what
+    was actually being synthesized — silent, systematic, never touching a
+    boundary the `coerceIn` clamp would catch, since
+    `KokoroVocab.MAX_PHONEME_CHARS` is deliberately kept below the voice
+    pack's row count. Fixed: index by `(tokenIds.size - 1)`.
+  - A chunk that failed ONNX inference (a still-possible pathological input —
+    see the rejected finding below) was dropped via `runCatching { … }
+    .getOrNull() ?: continue` with the count never recorded anywhere, so a
+    narration missing a whole section of the article still returned
+    `SynthesisResult.Success` — the sealed interface has no partial-failure
+    case, and `Failed` ("never silent," its own doc comment says) never
+    fires for a partial one. `SynthesisResult.Success` and `CastUiState.Ready`
+    both gained a `skippedChunks: Int = 0` field, threaded through from the
+    actual per-chunk loop; the Cast card now shows a one-line note ("Part of
+    this article couldn't be narrated") when it's nonzero — new
+    `cast_partial_narration` string, English-only for now (every locale falls
+    back to English for a key it doesn't have; that's the sanctioned way to
+    add one, not a shortcut).
+  - `KokoroPhonemizer` had no representation for a numeric range: Kokoro's
+    vocabulary has no `-` token at all, so "3-5", "pages 12-14", "won 3-1"
+    all silently dropped the dash and ran the two numbers together with zero
+    audible separator ("three five"). Fixed narrowly: a bare `-` with a
+    `number` token immediately adjacent on both sides (no space, no skipped
+    character — so not "well - actually," not "COVID-19," where the left
+    neighbor is a `word`) is now spoken as "to" instead of dropped. Doesn't
+    generalize to every hyphenated-digit pattern (a phone number reads no
+    better than before), logged as an honest limit rather than chased further.
+  - **Correctly rejected, not fixed:** `KokoroPhonemizer.append()` never caps
+    a single oversized word-fragment against `MAX_PHONEME_CHARS` before
+    appending it, which is real, but every verifier independently failed to
+    construct a realistic trigger — it needs an unbroken 400-500+ character
+    run of plain Latin letters with no space/digit/punctuation anywhere,
+    which neither `ArticleExtractor` (Jsoup) nor `Html.strip` (a literal-space
+    tag replacement) can produce from real HTML, and doesn't occur in real
+    prose. Already gracefully degraded besides: it's exactly the "pathological
+    single word" case the per-chunk skip-and-continue above (already fixed to
+    be non-silent) exists to survive.
+  **Flash (on-device LLM) — two native (C++/JNI) bugs, one Kotlin leak:**
+  - `nooz_llama_jni.cpp`'s `nativeProcessUserPrompt` computed
+    `stop_generation_position` as `current_position + user_prompt_size +
+    n_predict` — but `current_position` on the line above had *already* had
+    `user_prompt_size` folded into it, so the prompt's own token count was
+    counted twice. Generation ran for `user_prompt_size + n_predict` tokens
+    instead of the requested `n_predict`, silently blowing through every
+    caller's own cap — Flash's digest `MAX_DIGEST_TOKENS = 48` "hard cutoff
+    backstop" (the comment's own words) could run 2-4x over on a normal
+    headline list. Fixed: `stop_generation_position = current_position +
+    n_predict`.
+  - The same function also advanced `current_position` by the *pre*-
+    truncation prompt size when a too-long prompt got truncated to fit the
+    context window, even though only the truncated (shorter) vector was
+    actually decoded into the KV cache — desyncing the tracked position from
+    the cache's real contents. Fixed to advance by the actual decoded count
+    (`user_tokens.size()` after the resize). Adversarial verification
+    surfaced a genuine nuance here worth recording: one verifier traced the
+    vendored llama.cpp source itself (pinned commit, per D31) and found that
+    in the realistic trigger case, an earlier, already-graceful decode-
+    capacity failure fires first and returns before this line ever executes
+    — so the *practical* symptom today is an honest "Flash unavailable," not
+    garbled output. Fixed anyway: the arithmetic is wrong regardless of
+    whether today's other guards happen to intercept it first, and a
+    "correct only because something else already catches it" line is exactly
+    the kind of latent bug that resurfaces the moment the other guard changes.
+  - `LlamaCppEngine.ensureModel()` leaked the native model when `nativeLoad()`
+    succeeded but the immediately-following `nativePrepare()` then failed (the
+    JNI file's own comment already named the trigger: "an OOM allocating the
+    KV cache") — `loadedModelPath` stayed null so Kotlin believed nothing was
+    loaded, while the native `g_model` allocation (hundreds of MB to
+    low-digit GB, per this app's own catalogue entries) stayed resident.
+    `nativeLoad()` already self-heals this on its *next* call for any reason,
+    but nothing guarantees a next call happens in the same process lifetime.
+    Fixed: `ensureModel()` now calls `nativeUnload()` before returning
+    `false` on a `nativePrepare()` failure, freeing it immediately rather
+    than leaving it to a maybe-next call.
+  - `LocalLlamaProvider`/`LocalKokoroTtsProvider`/`ByokProvider`'s
+    `isAvailable()` each did a blocking check (`File.listFiles()`,
+    `File.exists()`, a `SharedPreferences` read that can block on Android's
+    own async first-load) with no dispatcher switch, called directly from
+    `ReaderViewModel`'s `viewModelScope` (`Dispatchers.Main.immediate`) on
+    every `ViewModel` init and every Cast/Flash tap. Individually cheap, but
+    a real, avoidable blocking-I/O-on-Main pattern repeated identically
+    across all three on-device/cloud providers rather than an isolated
+    one-off — fixed in all three (`withContext(Dispatchers.IO) { … }`)
+    for consistency rather than patching only the one the first pass happened
+    to name.
+  **The reader's UI state machines:**
+  - `CastUiState` was never reset when `openItem()` opened a different
+    article — its own doc comment says Cast narrates "whichever article is
+    currently open," but nothing enforced that. Once `Ready` for article A,
+    the card kept showing/playing A's narration under article B's headline
+    indefinitely (the `Ready` branch has no re-narrate affordance, only
+    `Idle` does), reachable through completely ordinary navigation on both
+    the phone's Stand and the tablet's simultaneous two-pane layout — Cast
+    became usable exactly once per app session. A second, subtler race sat
+    underneath it: `requestCast()`'s own suspend points (loading the lexicon,
+    opening an 86MB ONNX session) are slow enough that the reader can
+    navigate to a different article before either finishes, landing a stale
+    result in the one shared state. Fixed together: `openItem()` resets
+    `_castState` to `Idle` (leaving a genuine `Unavailable` alone — that gate
+    is true regardless of which article is open, not a per-article result to
+    discard), and `requestCast()` captures the target article's id up front
+    and checks it's still selected before committing the availability check,
+    the loaded body, and the synthesis result — a stale in-flight request now
+    discards itself instead of landing on whatever's open when it resolves.
+  - `FlashCard.kt`'s `PlayAudioFileButton` (Cast's rendered-WAV playback)
+    only flipped a boolean on natural playback completion — never called
+    `release()` — so letting a narration finish on its own and tapping Play
+    again created a second `MediaPlayer` without releasing the first, one
+    leaked native player per "let it finish, then replay" cycle. Fixed: the
+    completion (and a new error) listener now release the player and clear
+    the reference.
+  - The same button's `setDataSource()`/`prepare()` ran unguarded against a
+    cache-directory file the OS is free to reclaim at any time — tapping Play
+    on a stale `Ready` state after eviction crashed the app. Fixed: wrapped
+    in `runCatching`, failing back to the untapped state (button stays
+    tappable) rather than crashing.
+  - Three independent playback controls — Cast's `PlayAudioFileButton`, and
+    two separate uses of the OS-TTS `PlayTextButton` (Flash's flash line, the
+    reader's own per-article "listen") — each kept fully local play/stop
+    state with no coordination, so any combination could be started at once
+    and audibly overlap. Fixed with a small shared `AudioPlaybackCoordinator`
+    (a token-keyed "who's currently playing" singleton, not a full
+    `AudioManager` focus-request integration — narrower than the OS's real
+    audio-focus API, but sufficient for this app's own three call sites all
+    living in one process) that stops whichever control was previously
+    playing before a new one starts.
+  **Wiring/DI, checked but not changed:** `SettingsScreen.kt`'s
+  `IntelligenceSection` doc comment ("on-device model execution isn't wired
+  in this build yet") is genuinely stale relative to D31/D32 — but verified
+  it's *only* the doc comment; the actual user-facing strings and logic
+  correctly reflect the real, wired runtime, so it was left alone as a
+  code-comment-only correction rather than reported as a user-visible defect.
+  `flash_coming_soon`'s string resource is confirmed genuinely unreachable
+  dead code with `FLASH_COMING_SOON = false` (intentional, per D26/D31's own
+  history) — not a bug.
+  **`ModelCatalogueRepository.download()` never verified a downloaded file
+  against the catalogue's own `sha256`/expected size** — `ChecksumVerifier`
+  already existed (`isDownloaded()`/`isGroupDownloaded()` are `exists()`-only)
+  with a doc comment that already said it was meant for exactly this, just
+  never wired in. Fixed: `download()` now verifies against
+  `CatalogueModel.sha256` when the catalogue publishes one (an entry without
+  one keeps the previous, unverified behavior rather than being blocked
+  outright), deleting and failing on a mismatch instead of quietly installing
+  a truncated or corrupted file as "ready." Moved `ChecksumVerifier`/
+  `StorageBudget` from `:core:inference` to `:core:model` while wiring this
+  up — `:core:data` (where the repository lives) and `:core:inference` are
+  sibling modules with no dependency between them either direction, and
+  `:core:model` is the shared foundation both already depend on, so this
+  needed no new cross-module edge; `app`'s two other callers
+  (`ModelChoicePanel.kt`, `SettingsScreen.kt`) just changed which package they
+  import from. `ModelManagerTest.kt` moved with it, verified still green.
+  **Honest limits.** The ONNX-session-dependent half of the Cast fixes (the
+  style-row index, the skip-counting) has no unit test: `KokoroLexicon`
+  requires a real Android `Context` (`context.assets.open(...)`) that this
+  sandbox's plain-JVM test setup can't provide without adding Robolectric
+  just for this, and the style-row/ONNX path needs the real 86MB model this
+  sandbox doesn't have either — same "can compile, can't listen to real
+  output" caveat `LocalKokoroTtsProvider`'s own doc comment already carries.
+  Verification here is the full Gradle build succeeding (`unitTests` green
+  across every module, `lintFossDebug` clean, `assembleDebug` — including a
+  real `buildCMakeRelease[arm64-v8a]` native compile of the JNI fix — green)
+  plus each fix independently traced against upstream reference source by
+  the audit's own adversarial verifiers, not a device listening test. The
+  `AudioPlaybackCoordinator` is a same-process, in-app "one thing plays at a
+  time" convention, not Android's real `AudioManager` audio-focus API —
+  sufficient for this app's three call sites, not a general answer to another
+  app or a phone call also wanting focus.
+- **D64 — Android 16 (API 36) target, and the reading settings (2026-11-07).**
+  (a) `compileSdk`/`targetSdk` are 36 in every module; AGP 8.7.3 → 8.9.3 (8.7
+  does not support compileSdk 36); version stays 6 / 0.4.1. Built and inspected
+  with `aapt2` locally; not device-verified. (b) **Reading settings** (Settings › Reading): a
+  continuous font-size slider (the old Rice/Peanut/Almond key is migrated to
+  its multiplier), a 400–700 weight slider, ligatures on/off, default/justify
+  alignment (justify turns on hyphenation), continuous vs **page-turn**
+  reading (tap right two-thirds / left third, or swipe; list scrolling is off
+  in that mode — a paged scroll, not a page-curl), rotation lock
+  (`requestedOrientation`; Android 16 ignores it on ≥600dp screens), and
+  **Offline** (`OfflineMode`: `HttpClient` throws, the fetch worker no-ops,
+  Coil serves cache only; user-started model/dictionary/translation downloads
+  are deliberately not gated). Typography options flow through `RiverTheme`
+  (`LocalPageTurn` for the transition) so no reader signature changed.
+  **Honest gaps:** the Hyle faces ship Regular/Medium/Bold only, so in-between
+  weights snap; whether they carry ligatures is unchecked; new strings are
+  English-only until translated; the Robolectric suites could not run in the
+  build sandbox (Maven Central 429), so CI is their first run.
+- **D66 — Home-screen widgets, six of them, usable by any launcher (2026-11-04).**
+  Owner: widgets for every app, at least five each, in several sizes, *"usable by
+  Android launchers"*. So they are plain App Widgets (`AppWidgetProvider` +
+  `RemoteViews`, no Glance, no new dependency): Flowed and read this week (the
+  picture; internally "the river"), Headlines from your sources, Today in History,
+  Source health, Clippings, Coverage and breadth. Each has tiny/small/medium/large
+  layouts from three shared templates (list, stat, image), chosen by the launcher
+  from a size map. Full detail and the owner-verify list are in `docs/widgets.md`.
+  The refusals hold on the home screen: newest-first by publication time only;
+  the headlines list ends with a mark naming how many it showed and from whose
+  sources; no unread counts or progress bars (coverage is a plain record); the
+  picture and coverage numbers tap through to the cross-section where their rules
+  are, and the coverage widget prints only numbers the cross-section shows, rounded
+  the way it rounds them; health is a shape plus words that are themselves the rule
+  ("No fetch in 48 hours"), because Edit › Sources explains no health rule; topic
+  colour only in the large picture, where a legend names every band, and neutral
+  grey elsewhere. No network from a widget: Today in History shows only the column
+  the Stand already cached, dated at every size, and no Wikipedia text where the
+  credit cannot fit. Source-declared explicit items never reach a home screen.
+  **Not named "river" in the product**: metaphorical naming is reserved (§RESERVED),
+  and the strategy note that seeded "This week's river" is still a proposal, so the
+  widget uses the app's existing words.
+  Sizes are added up, not chosen: each breakpoint is the height its layout needs
+  with every line at its most, at the reader's font scale (`WidgetSizing`), and
+  `WidgetLayoutBudgetTest` pins the layout XML to that budget, so the launcher
+  never picks a layout that clips the end mark or the "as of" time.
+  Updates are pushed: the fetch worker calls an `afterFetch` hook (new optional
+  parameter on `RiverData.create`/`RiverWorkerFactory`/`FetchWorker`), Room's
+  invalidation tracker covers in-app writes (debounced), and one windowed
+  (10-minute) non-waking alarm handles midnight and the UTC week turn; "as of"
+  stamps always carry their date. Reads go through a new read-only `WidgetDao` with
+  bounded queries; no schema change. Widget taps go through a non-exported
+  activity alias, and MainActivity honours a widget request only from it (and not
+  on a relaunch from Recents), so no other app can open an article and record a
+  read. Providers redraw only their own placed widgets. TalkBack hears each
+  widget's whole content, not just its name.
+  Rules live in `:core:model` (`HomeWidgets.kt`, `HomeWidgetsTest`); the DAO's SQL is
+  tested against a real in-memory Room database (3); taps, spoken descriptions and
+  the layout budget in `:app` (`WidgetLinksTest`, `WidgetSpeechTest`,
+  `WidgetLayoutBudgetTest`, each in both flavours). The widget strings are translated
+  into the 28 complete locales in build sessions (native review welcome, as for
+  earlier tranches); Kashmiri falls back per key: 119/370.
+  **Open for the owner:** the Clippings widget lists clipped headlines item by item;
+  the strategy's "counts only" option would need a new setting (or a configure
+  activity, which would have to be exported), so it is not built. Say whether to
+  add the setting, and whether counts-only should be the default.
+  **Not verified:** anything on a device. No launcher has drawn these yet; the
+  owner-verify list in `docs/widgets.md` is the open work.
+- **D67 — The owner's revised icon, and one master for every copy of it
   (2026-11-04).** The owner supplied revised artwork: the same newspaper, now
   with the circled ASOC mark at its top-right corner, on a black rounded plate
   (1100px). It is committed verbatim as `tools/icon/master.png`, and
@@ -2088,34 +2465,17 @@ respect as the CI-caught log above.
   safe zone, and iOS's mask. A second run of the generator is byte-identical.
   Not seen on a device (none here); CI's assemble and lint are the resource
   check.
+  **Numbering and the merge (2026-12-04).** This entry was D61 on the
+  `claude/app-build-d1f9s6` line; `main` had already used D61, so it is D67
+  here. `main` had separately installed the same artwork as legacy mipmap PNGs
+  with the adaptive-icon XML removed (`f2707a7`, never recorded in STATE). When
+  the two lines were merged the generated set above was kept (adaptive XML,
+  foreground and monochrome layers, `ic_launcher.png`, the store `icon.png`,
+  the hashed web icons), because a minSdk-31 device wraps a legacy-only icon in
+  a system plate. `main`'s `ic_launcher_round.png` files remain and are
+  shadowed by `mipmap-anydpi-v26/ic_launcher_round.xml`. Owner to confirm.
 
-- **D60 — Android 16 (API 36) target, and the reading settings (2026-11-07).**
-  (a) `compileSdk`/`targetSdk` are 36 in every module; AGP 8.7.3 → 8.9.3 (8.7
-  does not support compileSdk 36). Built and inspected with `aapt2` locally;
-  not device-verified. (b) **Reading settings** (Settings › Reading): a
-  continuous font-size slider (the old Rice/Peanut/Almond key is migrated to
-  its multiplier), a 400–700 weight slider, ligatures on/off, default/justify
-  alignment (justify turns on hyphenation), continuous vs **page-turn**
-  reading (tap right two-thirds / left third, or swipe; list scrolling is off
-  in that mode — a paged scroll, not a page-curl), rotation lock
-  (`requestedOrientation`; Android 16 ignores it on ≥600dp screens), and
-  **Offline** (`OfflineMode`: `HttpClient` throws, the fetch worker no-ops,
-  Coil serves cache only; user-started model/dictionary/translation downloads
-  are deliberately not gated). Typography options flow through `RiverTheme`
-  (`LocalPageTurn` for the transition) so no reader signature changed.
-  **Honest gaps:** the Hyle faces ship Regular/Medium/Bold only, so in-between
-  weights snap; whether they carry ligatures is unchecked; new strings are
-  English-only until translated; the Robolectric suites could not run in the
-  build sandbox (Maven Central 429), so CI is their first run.
-
-- **D62 — PROPOSED, not ruled: a multi-platform porting plan (2026-10-06).**
-  `PORTING_PLAN.md` plans Ubuntu Touch, Linux, iOS/iPadOS, macOS and Windows, in
-  that order; nothing is built or run. Why: the owner asked for those platforms
-  and `:core:model` is already Android-free (D2). The licence stays RESERVED
-  (direct downloads only, none suggested) and `ai-catalogue/` is untouched. No
-  module is converted until the owner answers the plan's §8 questions.
-
-- **D63 — iOS companion shell + CI lane (2026-11-17).** Owner request: macOS, iOS,
+- **D68 — iOS companion shell + CI lane (2026-11-17).** Owner request: macOS, iOS,
   Windows and Ubuntu Touch builds happen on GitHub Actions; Apple bundle ids are
   `com.asoc.<appname>` (`com.asoc.nooz`, in `apple/Config/Identity.xcconfig` only; the
   NAMES.md row is an owner follow-up outside this repo). Built `apple/`: a SwiftUI +
@@ -2132,10 +2492,11 @@ respect as the CI-caught log above.
   target. CI-LANE-WRITTEN: `ios.yml`. NEEDS-DEVICE-VALIDATION: everything in
   `apple/OWNER_VERIFY.md`. Decisions D-iOS-1..4 in `apple/README.md` (no ATS exceptions,
   no background fetch, shell before native, bundle id). While merging the porting branch the
-  iOS-PWA test was repointed at D61's content-hashed apple-touch-icon and the plan's
-  duplicate `icon-180.png` dropped (the plan entry above is renumbered D62).
+  iOS-PWA test was repointed at D67's content-hashed apple-touch-icon and the plan's
+  duplicate `icon-180.png` dropped (the plan entry is D65; these three entries were
+  D63 to D65 on the porting branch and are D68 to D70 here, as `main` had used those ids).
 
-- **D64 — Ubuntu Touch thin-client shell + CI lane (2026-11-17).** Owner request: Ubuntu
+- **D69 — Ubuntu Touch thin-client shell + CI lane (2026-11-17).** Owner request: Ubuntu
   Touch builds happen on GitHub Actions. Built `ubuntu-touch/`: QML + QtWebEngine host for the
   web reader (bundled to one classic script because Chromium blocks module scripts on `file:`),
   native feed/article fetching over a console-line bridge (`qml/js/HostBridge.js`, pure and
@@ -2154,7 +2515,7 @@ respect as the CI-caught log above.
   click name `nooz.asoc` in `config/identity.env`: NAMES.md row and maintainer are owner
   follow-ups). Device checklist: `ubuntu-touch/OWNER_VERIFY.md`.
 
-- **D65 — Linux desktop thin client + CI lane (2026-11-17).** Owner request: builds on GitHub
+- **D70 — Linux desktop thin client + CI lane (2026-11-17).** Owner request: builds on GitHub
   Actions, Linux included. Built `linux-shell/`: a resizable `Desktop.qml` window around the
   Ubuntu Touch shell (`ubuntu-touch/qml/Main.qml`, shipped unmodified: one shell source), a
   `bin/nooz` launcher over the system Qt 5 `qmlscene`, a per-user installer, an arch-independent
@@ -2318,7 +2679,7 @@ Marvel/Loki/TVA references anywhere (loom image guides form only, never copy).
   2026-07-10 and applied per decision D5.
 - The app icon — the owner's artwork, first applied per decision D6
   (2026-07-11/12 mock drop), redrawn per D32 (2026-08-12), and revised with the
-  ASOC mark per D61 (2026-11-04). The current artwork is
+  ASOC mark per D67 (2026-11-04). The current artwork is
   `tools/icon/master.png`. Every icon file (launcher mipmaps,
   `fastlane/.../images/icon.png`, `web/icons/`) is generated from it by
   `tools/icon/generate.py`. No longer reserved/open.
