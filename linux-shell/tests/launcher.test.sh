@@ -32,5 +32,5 @@ rm "$tmp/home/.local/bin/nooz"; echo x > "$tmp/home/.local/bin/nooz"
 if HOME="$tmp/home" bash "$tmp/pkg/install.sh" >/dev/null 2>&1; then fail "clobbered a non-symlink"; fi
 rm "$tmp/home/.local/bin/nooz"; HOME="$tmp/home" bash "$tmp/pkg/install.sh" >/dev/null
 HOME="$tmp/home" bash "$tmp/pkg/install.sh" --uninstall >/dev/null
-[ ! -e "$tmp/home/.local/opt/nooz-shell" ] && [ ! -e "$tmp/home/.local/bin/nooz" ] || fail "uninstall left files"
+if [ -e "$tmp/home/.local/opt/nooz-shell" ] || [ -e "$tmp/home/.local/bin/nooz" ]; then fail "uninstall left files"; fi
 echo "launcher.test: PASS"

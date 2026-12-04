@@ -23,7 +23,7 @@ xvfb-run -a -s "-screen 0 1280x900x24" env QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFT
 echo "--- log tail"; tail -12 "$log"; grep -aE "SMOKE-" "$log" || true
 state="$(grep -a -m1 'SMOKE-STATE' "$log" || true)"
 res="$(grep -a -m1 'SMOKE-RESULT' "$log" || true)"
-[ -n "$state" ] && [ -n "$res" ] || { echo "smoke: no result line (see log above)"; exit 1; }
+if [ -z "$state" ] || [ -z "$res" ]; then echo "smoke: no result line (see log above)"; exit 1; fi
 echo "$state" | grep -q '"hasApp":true'      || { echo "smoke: #app missing"; exit 1; }
 echo "$state" | grep -q '"utShim":true'      || { echo "smoke: ut-shim not installed"; exit 1; }
 echo "$state" | grep -q '"articleShim":true' || { echo "smoke: article-shim not installed"; exit 1; }
