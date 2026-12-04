@@ -15,8 +15,10 @@ Living build state. Updated every session (brief §0).
   sibling session's shared **ai-catalogue/** (open models + free-tier data).
   P7's a11y pass, F-Droid/Play metadata skeleton, and screenshot script are in;
   baseline profiles remain an honestly-logged gap (see P7 section below).
-- **Platforms:** a multi-platform porting plan is written, nothing built: see
-  [`PORTING_PLAN.md`](PORTING_PLAN.md) (proposed D65).
+- **Platforms:** a multi-platform porting plan is written (proposed D65). Thin-client
+  shells of the web reader exist for iOS (D68), Ubuntu Touch (D69) and Linux (D70),
+  none verified on a device; the native ports are not built: see
+  [`PORTING_PLAN.md`](PORTING_PLAN.md).
 
 ---
 
@@ -33,7 +35,7 @@ Living build state. Updated every session (brief §0).
 | §8 | CVD palette | ✅ done + verified (build-failing pairwise test) |
 | P6 | Catalogue sensing layer | ◑ device-side layer complete (remote refresh + local health monitor); CI sentry built but **targets this repo's own mirror, not the real provider-catalogue project** (see below) |
 | P7 | Hardening & release prep | ◑ a11y pass done (+ adversarially reviewed/fixed); F-Droid/Play metadata skeleton + screenshot script done; **baseline profiles honestly not attempted** (see below) |
-| Platforms | Multi-platform porting (Ubuntu Touch, Linux, iOS/iPadOS, macOS, Windows) | PLAN only, nothing built or run on any target: see [`PORTING_PLAN.md`](PORTING_PLAN.md) (D60 proposed) |
+| Platforms | Multi-platform porting (Ubuntu Touch, Linux, iOS/iPadOS, macOS, Windows) | iOS companion shell (D68), Ubuntu Touch thin-client shell (D69) and Linux desktop thin client (D70) built, device-unverified; native ports still PLAN: see [`PORTING_PLAN.md`](PORTING_PLAN.md) (D65 proposed) |
 
 ### Strategy: analytical cores first, then UI
 The brief's load-bearing, correctness-critical logic is pure and lives in
@@ -2420,6 +2422,164 @@ respect as the CI-caught log above.
   add the setting, and whether counts-only should be the default.
   **Not verified:** anything on a device. No launcher has drawn these yet; the
   owner-verify list in `docs/widgets.md` is the open work.
+- **D67 — The owner's revised icon, and one master for every copy of it
+  (2026-11-04).** The owner supplied revised artwork: the same newspaper, now
+  with the circled ASOC mark at its top-right corner, on a black rounded plate
+  (1100px). It is committed verbatim as `tools/icon/master.png`, and
+  `tools/icon/generate.py` derives every icon file from it: the 15 launcher
+  mipmaps, the store `icon.png`, and the web reader's icons.
+  **Why a generator.** Both earlier swaps were done by hand: D32's pixel art,
+  then twenty minutes later the current newspaper (`205f1fc`, which STATE
+  never recorded). Both left the web reader behind: from 2026-08-12 the
+  Android app showed the newspaper while
+  the web reader's favicon, manifest and home-screen icon still showed the
+  original serif wordmark (and its `icon-192.png` was really 512px). With one
+  master and one command, the copies can't drift apart.
+  **Same geometry as D32, now computed.** A flood fill from the canvas edge
+  separates the drawing from its plate. That cleans the plate's compression
+  noise (levels 1–6 of 255) to true black while keeping the dark linework
+  inside the paper part of the drawing. The drawing is then scaled about the
+  artwork's own centre so its furthest pixel lands 35.5dp out, just inside the
+  36dp circle mask. That furthest pixel is now the mark rather than a paper
+  corner, so the paper is ~5% smaller on the launcher than in D32 (55dp wide,
+  was 58dp). The alternative was clipping the mark on every circle-masked
+  launcher, Pixel's default included. The monochrome layer keeps `205f1fc`'s
+  luminance-as-alpha knockout: D32's filled silhouette was a featureless slab
+  once the artwork became a plain rectangle.
+  **At launcher sizes the mark is a dot:** ~5px across on the xxxhdpi
+  foreground, ~10px in the 512px store icon. That is the artwork's own
+  proportion (the mark is ~2% of the canvas), recorded here rather than changed.
+  **Web reader.** It gains a `maskable` icon (the web's adaptive icon, fitted to
+  its 40% safe zone with the same margin) and a full-square 180px
+  `apple-touch-icon` for iOS to round. `vercel.json` serves `web/icons/` as
+  `immutable` for a year, so replacing the files in place would have left
+  returning browsers on the old icon until 2027. Instead each filename carries
+  a hash of its pixels, and the generator rewrites `manifest.webmanifest` and
+  `index.html` to match.
+  The store icon is now a 32-bit PNG (fully opaque), the format Play asks for.
+  The legacy `ic_launcher.png`, which no minSdk-31 device ever shows, is now
+  the artwork as drawn, rounded plate included, rather than a filled square.
+  Verified by rendering the adaptive icon under circle, squircle,
+  rounded-square and teardrop masks, Android 13 themed icons in light and dark,
+  48–144px home-screen sizes, Play's corner mask, the maskable icon against its
+  safe zone, and iOS's mask. A second run of the generator is byte-identical.
+  Not seen on a device (none here); CI's assemble and lint are the resource
+  check.
+  **Numbering and the merge (2026-12-04).** This entry was D61 on the
+  `claude/app-build-d1f9s6` line; `main` had already used D61, so it is D67
+  here. `main` had separately, and later (`f2707a7`, 2026-11-08, never recorded
+  in STATE), installed the same artwork as legacy mipmap PNGs
+  (`ic_launcher.png` and `ic_launcher_round.png` per density) plus a new
+  512px store `icon.png`, and removed the adaptive-icon XML and its layers.
+  **On Android the merge keeps `main`'s state, byte for byte**: it is the later,
+  deliberate change on the line that ships, and a ports merge is not the place
+  to change the launcher or Play icon. So what this entry says above about the
+  adaptive foreground and monochrome layers, the generated `ic_launcher.png`
+  and the generated store icon describes the generator and the app-build line,
+  not the Android files now in the tree. Only the web half of D67 is live: the
+  hashed `web/icons/`, `manifest.webmanifest` and `index.html`.
+  Consequences: a minSdk-31 launcher wraps a legacy-only icon in its own plate
+  (the D32 finding), and there is no themed-icon layer. Re-running
+  `tools/icon/generate.py` as it stands would overwrite `ic_launcher.png` and
+  the store icon and re-create the layer PNGs (not the XML that uses them).
+  **Open for the owner:** go back to the generated adaptive set on Android, or
+  keep `f2707a7` and trim the generator to the web icons.
+
+- **D68 — iOS companion shell + CI lane (2026-11-17).** Owner request: macOS, iOS,
+  Windows and Ubuntu Touch builds happen on GitHub Actions; Apple bundle ids are
+  `com.asoc.<appname>` (`com.asoc.nooz`, in `apple/Config/Identity.xcconfig` only; the
+  NAMES.md row is an owner follow-up outside this repo). Built `apple/`: a SwiftUI +
+  `WKWebView` host for the **web reader**, native `URLSession` replacing `/api/feed`, an
+  in-page Readability shim replacing `/api/article`, `NoozCore` (Foundation-only Swift
+  package), XcodeGen spec, privacy manifest, 1024px icon derived from the one master, and
+  `.github/workflows/ios.yml` (SHA-pinned; Linux logic lane + macOS simulator/archive lane,
+  unsigned, release assets only on tags to a draft).
+  **Honest scope: a companion shell, NOT a port of the Android app.** The plan's native
+  route (CMP iOS, I1 to I5) is not started. Evidence: BUILT-HERE `node --test
+  apple/tests/*.test.mjs` 7/7 (shim output equals `web/api/article.js` output on 3 pages;
+  host-guard vectors agree with both server guards) and `swift test` in `apple/NoozCore`
+  on Linux (Swift 6.0.3), 9/9; web `npm test` 46/46. CODE-ONLY: the SwiftUI/WebKit app
+  target. CI-LANE-WRITTEN: `ios.yml`. NEEDS-DEVICE-VALIDATION: everything in
+  `apple/OWNER_VERIFY.md`. Decisions D-iOS-1..4 in `apple/README.md` (no ATS exceptions,
+  no background fetch, shell before native, bundle id). While merging the porting branch the
+  iOS-PWA test was repointed at D67's content-hashed apple-touch-icon and the plan's
+  duplicate `icon-180.png` dropped (the plan entry is D65; these three entries were
+  D63 to D65 on the porting branch and are D68 to D70 here, as `main` had used those ids).
+
+- **D69 — Ubuntu Touch thin-client shell + CI lane (2026-11-17).** Owner request: Ubuntu
+  Touch builds happen on GitHub Actions. Built `ubuntu-touch/`: QML + QtWebEngine host for the
+  web reader (bundled to one classic script because Chromium blocks module scripts on `file:`),
+  native feed/article fetching over a console-line bridge (`qml/js/HostBridge.js`, pure and
+  node-tested; `shim/ut-shim.js` page side, reusing `apple/.../ios-shim.js` for Readability),
+  click packaging (CMake + `clickable.yaml`, AppArmor `networking`+`webview` only), a policy
+  lint, a headless Xvfb smoke, and `.github/workflows/ubuntu-touch.yml` (SHA-pinned; job `click`
+  plus advisory Clickable/click-review job; draft-release attach on tags only).
+  **Honest scope: a thin client, NOT a port of the Android app** (plan R12); U1 to U4 untouched.
+  Evidence: BUILT-HERE `node --test ubuntu-touch/tests/*.test.mjs apple/tests/*.test.mjs` 22/22,
+  web `npm test` 46/46, `qmllint` clean, `tests/smoke.sh` PASS (real QtWebEngine 5.15 under Xvfb,
+  x86_64 desktop), an unsigned `nooz.asoc_0.5.0_all.click` built by `click build`.
+  CI-LANE-WRITTEN: `ubuntu-touch.yml`. CODE-ONLY: nothing compiled for a device (QML is
+  interpreted; the device's Qt 5.12 vs the 5.15 used here is a difference). Gaps in
+  `ubuntu-touch/README.md`: OPML/clipping file exchange, 24.04, UT gestures. Decisions
+  D-UT-1..7 there (https only, `QTWEBENGINE_DISABLE_SANDBOX=1` unverified trade-off, provisional
+  click name `nooz.asoc` in `config/identity.env`: NAMES.md row and maintainer are owner
+  follow-ups). Device checklist: `ubuntu-touch/OWNER_VERIFY.md`.
+
+- **D70 — Linux desktop thin client + CI lane (2026-11-17).** Owner request: builds on GitHub
+  Actions, Linux included. Built `linux-shell/`: a resizable `Desktop.qml` window around the
+  Ubuntu Touch shell (`ubuntu-touch/qml/Main.qml`, shipped unmodified: one shell source), a
+  `bin/nooz` launcher over the system Qt 5 `qmlscene`, a per-user installer, an arch-independent
+  `nooz-linux-thin-client-UNSIGNED-not-for-release.tar.gz`, and `.github/workflows/linux-shell.yml`
+  (SHA-pinned; ubuntu-22.04 and 24.04 matrix; draft-release attach on tags only). It also saves
+  the reader's `blob:`/`data:` exports (OPML, clipping) to `~/Downloads` and refuses other
+  downloads. **Honest scope: a thin client, NOT the plan's Compose Desktop port** (L1 to L7, KMP
+  conversion, untouched; `desktop/` is still the L0 skeleton). Evidence: BUILT-HERE
+  `linux-shell/tests/launcher.test.sh` PASS, `linux-shell/scripts/check.sh` (bash -n, qmllint,
+  identifier lint; shellcheck not installed here), `linux-shell/tests/smoke.sh` PASS (extracted
+  tarball booted under real QtWebEngine 5.15 + Xvfb: reader rendered at 1100 px, both shims,
+  bridge refused an internal address, a `blob:` download saved, data dir `~/.local/share/nooz`),
+  node tests 22/22, web `npm test` 46/46, `./gradlew -p desktop jvmTest` BUILD SUCCESSFUL (first
+  attempt hit a Maven Central 429, rerun passed). CI-LANE-WRITTEN: `linux-shell.yml`; the
+  existing `desktop-linux.yml` actions were also SHA-pinned (not re-run). NEEDS-DEVICE-VALIDATION:
+  everything on a real desktop (`linux-shell/OWNER_VERIFY.md`). Not done: `.desktop` entry/icon
+  and app id (R11, NAMES.md row is an owner follow-up), deb/rpm/Flatpak/Snap (OQ-12), OPML import
+  dialog (needs `qml-module-qtquick-dialogs`, absent here, untested), native Wayland, and the
+  durability risk that distributions are dropping Qt 5 WebEngine. Decisions D-LX-1..6 in
+  `linux-shell/README.md`.
+
+## Spike K1: Room-KMP + FTS4 on a desktop JVM (CONTAINER-BUILD-ONLY, linux-x64 JVM)
+Throwaway, in `desktop/spikes/room-fts/` (standalone build; not in the root build, not
+run by `desktop-linux.yml`). Room 2.7.1, `sqlite-bundled` 2.5.1 `BundledSQLiteDriver`,
+Kotlin 2.1.20 (the OQ-17 pin). It compiles the app's real `Entities.kt` and DAOs by
+directory; only `RiverDatabase` is a spike copy. Not run on Android, a device or any
+other OS.
+
+**Verdict: Room-KMP works for this store. `@Fts4(tokenizer = unicode61)` is accepted
+unchanged and no desktop-only store behind the DAO interfaces is needed.**
+Real output of `cd desktop/spikes/room-fts && ../../../gradlew test --stacktrace`
+(BUILD SUCCESSFUL, 5 of 5 tests passed):
+- `migratingFromV3KeepsTheReadersOwnData` PASSED: v3 rows survive `MIGRATION_3_4`,
+  `runMigrationsAndValidate` against the checked-in `4.json` accepts the result.
+- `ftsIndexFindsBothLatinAndIndicScriptsByPrefix` PASSED (Latin, Telugu, Devanagari
+  prefix hits, multi-term AND by whitespace), with one divergence below.
+- `reindexingAnArticleDoesNotDuplicateIt` PASSED.
+- `exportedSchemaHasTheSameIdentityHashAsTheCheckedInV4` PASSED:
+  `identityHash app=dc7c8e3bd7b27e49edc44d114204e312 kmp=dc7c8e3bd7b27e49edc44d114204e312`.
+  The KMP-exported JSON omits only empty defaults (`foreignKeys`, `views`, empty
+  `indices`, `notNull:false`).
+- `bundledSqliteReportsItsFtsBuild` PASSED: SQLite 3.46.0, `ENABLE_FTS3_PARENTHESIS=1`.
+
+**Findings for a real conversion**
+1. Divergence: the Android test asserts `"dozen* AND lawsuit*"` finds nothing (literal
+   `AND`). Bundled SQLite has enhanced FTS query syntax, so uppercase `AND` is an
+   operator and the query matches. The app is unaffected in practice
+   (`ArticleSearch.toMatchQuery` lowercases tokens and drops "and"/"or"), but a port
+   must not copy that assertion verbatim and should pin the syntax it relies on.
+2. `Migration.migrate(SQLiteConnection)` replaces `SupportSQLiteDatabase`; the DDL string
+   is unchanged. `@ConstructedBy` plus an `expect object` constructor is required.
+3. The bundled driver's package is `androidx.sqlite.driver.bundled`.
+4. Not tested: Android runtime with the bundled driver, a file-backed database across
+   restarts, concurrent access, or the other platforms' natives.
 
 ## Schema versions
 - Data model: **v2**, materialized in Room (`SourceEntity`, `ItemEntity`,
@@ -2527,9 +2687,14 @@ Marvel/Loki/TVA references anywhere (loom image guides form only, never copy).
 **Decided by the owner** (not by this build):
 - The app name — **"Nooz"** — delivered via the owner's own design mocks on
   2026-07-10 and applied per decision D5.
-- The app icon — the owner's 512×512 logo (2026-07-11/12 mock drop), applied
-  per decision D6 (launcher mipmaps + `fastlane/.../images/icon.png`). No
-  longer reserved/open.
+- The app icon — the owner's artwork, first applied per decision D6
+  (2026-07-11/12 mock drop), redrawn per D32 (2026-08-12), and revised with the
+  ASOC mark per D67 (2026-11-04). The current artwork is
+  `tools/icon/master.png`, and `web/icons/` is generated from it by
+  `tools/icon/generate.py`. The Android launcher mipmaps and
+  `fastlane/.../images/icon.png` are the files `main` installed by hand in
+  `f2707a7` (same artwork), not generator output: see the end of D67. The
+  artwork is no longer reserved/open; which Android icon set to ship is.
 - The applicationId/package — **`dev.asystemofcells.nooz`** — forced by the
   owner's Play Console listing (2026-07-20); applied via a new
   `riverwip.applicationId` property, `AppInfo.PACKAGE_BASE`, and the `full`

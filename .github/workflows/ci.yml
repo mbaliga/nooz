@@ -29,10 +29,6 @@ jobs:
   # The web reader had no CI at all until now — its 6,300 lines of JS shipped
   # unexercised, which is how a topic classifier that could not match any
   # non-Latin script survived unnoticed.
-  #
-  # Deliberately no install step: these tests use node's built-in test runner
-  # and import only local modules, so there is nothing to install. `npm ci`
-  # would in fact fail here — web/package.json has no package-lock.json.
   web-tests:
     runs-on: ubuntu-latest
     steps:
