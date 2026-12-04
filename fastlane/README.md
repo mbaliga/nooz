@@ -18,9 +18,11 @@ The house-wide answers, publisher identity and deploy runbook live in
 - `changelogs/1.txt`, `changelogs/4.txt`, `changelogs/7.txt` — `7` matches the
   current `versionCode = 7`. Play needs a file named for the exact versionCode being shipped.
 - `images/icon.png`, `images/featureGraphic.png` — **present** (owner asset drop,
-  2026-07). See `images/README.md`. `icon.png` is generated from the owner's
-  artwork (`tools/icon/master.png`) by `tools/icon/generate.py`, so replace the
-  master and re-run rather than editing it.
+  2026-07). See `images/README.md`. `icon.png` is the 512px file installed by hand
+  on `main` (`f2707a7`). `tools/icon/generate.py` can also write this file from
+  `tools/icon/master.png`, and a re-run would overwrite it and the launcher
+  mipmaps (STATE.md D67), so do not re-run it for Android without the owner's
+  say.
 - `images/phoneScreenshots/` — **empty.** Needs a real device; run
   `scripts/capture_screenshots.sh`.
 

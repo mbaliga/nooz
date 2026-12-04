@@ -37,6 +37,16 @@ OUTPUTS (all generated)
   stale files there are deleted.
 
 Run:  python3 tools/icon/generate.py      (needs Pillow and numpy)
+
+CAUTION, ANDROID AND STORE OUTPUTS (STATE.md D67, merge note of 2026-12-04)
+The Android mipmaps and the store icon in the tree are NOT this script's
+output. They are the files main installed by hand in f2707a7: legacy
+ic_launcher.png and ic_launcher_round.png per density, no adaptive-icon XML,
+no foreground or monochrome layers. Only the web outputs here are live. A
+re-run overwrites ic_launcher.png and the store icon and re-creates the layer
+PNGs (without the mipmap-anydpi-v26 XML that would use them), so discard
+those changes (git checkout / git clean on app/src/main/res and fastlane/)
+unless the owner has decided to return to the generated adaptive set.
 """
 
 import hashlib

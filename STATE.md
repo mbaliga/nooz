@@ -2467,13 +2467,23 @@ respect as the CI-caught log above.
   check.
   **Numbering and the merge (2026-12-04).** This entry was D61 on the
   `claude/app-build-d1f9s6` line; `main` had already used D61, so it is D67
-  here. `main` had separately installed the same artwork as legacy mipmap PNGs
-  with the adaptive-icon XML removed (`f2707a7`, never recorded in STATE). When
-  the two lines were merged the generated set above was kept (adaptive XML,
-  foreground and monochrome layers, `ic_launcher.png`, the store `icon.png`,
-  the hashed web icons), because a minSdk-31 device wraps a legacy-only icon in
-  a system plate. `main`'s `ic_launcher_round.png` files remain and are
-  shadowed by `mipmap-anydpi-v26/ic_launcher_round.xml`. Owner to confirm.
+  here. `main` had separately, and later (`f2707a7`, 2026-11-08, never recorded
+  in STATE), installed the same artwork as legacy mipmap PNGs
+  (`ic_launcher.png` and `ic_launcher_round.png` per density) plus a new
+  512px store `icon.png`, and removed the adaptive-icon XML and its layers.
+  **On Android the merge keeps `main`'s state, byte for byte**: it is the later,
+  deliberate change on the line that ships, and a ports merge is not the place
+  to change the launcher or Play icon. So what this entry says above about the
+  adaptive foreground and monochrome layers, the generated `ic_launcher.png`
+  and the generated store icon describes the generator and the app-build line,
+  not the Android files now in the tree. Only the web half of D67 is live: the
+  hashed `web/icons/`, `manifest.webmanifest` and `index.html`.
+  Consequences: a minSdk-31 launcher wraps a legacy-only icon in its own plate
+  (the D32 finding), and there is no themed-icon layer. Re-running
+  `tools/icon/generate.py` as it stands would overwrite `ic_launcher.png` and
+  the store icon and re-create the layer PNGs (not the XML that uses them).
+  **Open for the owner:** go back to the generated adaptive set on Android, or
+  keep `f2707a7` and trim the generator to the web icons.
 
 - **D68 — iOS companion shell + CI lane (2026-11-17).** Owner request: macOS, iOS,
   Windows and Ubuntu Touch builds happen on GitHub Actions; Apple bundle ids are
@@ -2680,9 +2690,11 @@ Marvel/Loki/TVA references anywhere (loom image guides form only, never copy).
 - The app icon — the owner's artwork, first applied per decision D6
   (2026-07-11/12 mock drop), redrawn per D32 (2026-08-12), and revised with the
   ASOC mark per D67 (2026-11-04). The current artwork is
-  `tools/icon/master.png`. Every icon file (launcher mipmaps,
-  `fastlane/.../images/icon.png`, `web/icons/`) is generated from it by
-  `tools/icon/generate.py`. No longer reserved/open.
+  `tools/icon/master.png`, and `web/icons/` is generated from it by
+  `tools/icon/generate.py`. The Android launcher mipmaps and
+  `fastlane/.../images/icon.png` are the files `main` installed by hand in
+  `f2707a7` (same artwork), not generator output: see the end of D67. The
+  artwork is no longer reserved/open; which Android icon set to ship is.
 - The applicationId/package — **`dev.asystemofcells.nooz`** — forced by the
   owner's Play Console listing (2026-07-20); applied via a new
   `riverwip.applicationId` property, `AppInfo.PACKAGE_BASE`, and the `full`
