@@ -25,6 +25,8 @@ export function work(job) {
       }),
     };
   } catch (e) {
+    // Not expected. Said in the app's own log, on the device, so that it can be found.
+    if (typeof console !== 'undefined') console.warn('Nooz could not read a ' + job.kind + ': ' + e + '\n' + (e && e.stack));
     return job.kind === 'feed' ? null : [];
   }
 }

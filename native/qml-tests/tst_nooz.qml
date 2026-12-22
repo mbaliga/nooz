@@ -73,6 +73,7 @@ Item {
             app.session.store.addSources([{ id: app.session.sourceId("https://one.example/feed"), url: "https://one.example/feed", title: "The One Example", region: "" }], Date.now())
             app.session.refresh()
             tryCompare(app.session, "refreshing", false)
+            compare(app.session.sources()[0].lastError, "")
             tryCompare(find("stand"), "count", 3)
         }
         /** Long enough for a page to have slid in or out. */
@@ -88,8 +89,7 @@ Item {
         // A picture in the job log, since a CI machine has no screen to look at.
         function picture(name) {
             wait(400)
-            var image = grabImage(app)
-            if (image.save) image.save("shots/" + name + ".png")
+            try { grabImage(app).save("shots/" + name + ".png") } catch (e) { console.log("no picture of " + name + ": " + e) }
         }
 
         function test_01_a_first_run_has_two_ways_on_and_asks_the_network_nothing() {

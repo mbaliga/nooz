@@ -69,12 +69,13 @@ Item {
             timer.destroy()
             done({ status: status, body: body, url: xhr.responseURL || url })
         }
-        timer.triggered.connect(function () { settle(0, ""); xhr.abort() })
+        // Never from inside one of the request's own signals: Qt 5 crashes on that.
+        function drop() { settle(0, ""); Qt.callLater(function () { xhr.abort() }) }
+        timer.triggered.connect(drop)
         xhr.onreadystatechange = function () {
             if (settled) return
             if (xhr.readyState === XMLHttpRequest.HEADERS_RECEIVED && Number(xhr.getResponseHeader("Content-Length") || 0) > options.maxBytes) {
-                settle(0, "")
-                xhr.abort()
+                drop()
             } else if (xhr.readyState === XMLHttpRequest.DONE) {
                 var body = xhr.responseText || ""
                 settle(body.length > options.maxBytes ? 0 : xhr.status, body.length > options.maxBytes ? "" : body)

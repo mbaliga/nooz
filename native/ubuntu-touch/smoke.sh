@@ -3,7 +3,7 @@
 # stay up, open its database under the click's own name, and not complain.
 set -uo pipefail
 cd "$(dirname "$0")/../build/click"
-export HOME="$(mktemp -d)" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LC_ALL=C.UTF-8
+export HOME="$(mktemp -d)" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LC_ALL=C.UTF-8 QT_LOGGING_RULES='qt.qml.connections=false'
 export XDG_DATA_HOME="$HOME/data" XDG_CACHE_HOME="$HOME/cache" XDG_CONFIG_HOME="$HOME/config" XDG_RUNTIME_DIR="$HOME"
 timeout 15 qmlscene Main.qml > "$HOME/log" 2>&1
 status=$?

@@ -133,15 +133,11 @@ function parseJson(body, source, now) {
   return { title: plain(String(doc.title || '')), items: items.map((r) => finish(source, r, now)).filter((x) => x) };
 }
 
-/** -> { title, items } or null when [body] is not a feed. Never throws. */
+/** -> { title, items } or null when [body] is not a feed. */
 export function parseFeed(body, source, now) {
   const s = String(body || '').replace(/^[\ufeff\s]+/, '');
   if (!s) return null;
-  try {
-    return s.charAt(0) === '{' ? parseJson(s, source, now) : parseXml(s, source, now);
-  } catch (e) {
-    return null;
-  }
+  return s.charAt(0) === '{' ? parseJson(s, source, now) : parseXml(s, source, now);
 }
 
 /** The feeds a web page says it has, most likely first: what "paste a site address" needs. */

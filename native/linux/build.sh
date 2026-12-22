@@ -9,7 +9,7 @@ export DEBIAN_FRONTEND=noninteractive
   g++ cmake make dpkg-dev file python3 qtbase5-dev qtdeclarative5-dev qtdeclarative5-dev-tools qmlscene \
   qml-module-qtquick2 qml-module-qtquick-window2 qml-module-qtquick-controls2 qml-module-qtquick-templates2 \
   qml-module-qtquick-localstorage qml-module-qtquick-layouts qml-module-qtgraphicaleffects qml-module-qttest \
-  libqt5svg5 libqt5sql5-sqlite fonts-dejavu-core fonts-noto-core desktop-file-utils appstream; } > /tmp/apt.log 2>&1 || { tail -30 /tmp/apt.log; exit 1; }
+  libqt5svg5 libqt5sql5-sqlite fonts-dejavu-core fonts-noto-core desktop-file-utils appstream xvfb xauth; } > /tmp/apt.log 2>&1 || { tail -30 /tmp/apt.log; exit 1; }
 
 echo "== The app, used as a reader would (Qt 5.15)"
 failed=0

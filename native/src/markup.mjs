@@ -97,6 +97,11 @@ export function parseMarkup(source, html) {
   const addText = (t, raw) => {
     if (t) at.kids.push({ text: raw ? t : unescapeEntities(t) });
   };
+  const closeNamed = (tag) => {
+    for (let n = at; n && n !== root; n = n.up) {
+      if (n.tag === tag) { at = n.up; return; }
+    }
+  };
   const closeImplied = (tag) => {
     const names = CLOSES[tag];
     if (names) {
@@ -116,28 +121,27 @@ export function parseMarkup(source, html) {
     if (lt < 0) { addText(s.substring(i)); break; }
     if (lt > i) addText(s.substring(i, lt));
     if (s.substr(lt, 4) === '<!--') {
-      const end = s.indexOf('-->', lt + 4);
-      i = end < 0 ? s.length : end + 3;
+      const commentEnd = s.indexOf('-->', lt + 4);
+      i = commentEnd < 0 ? s.length : commentEnd + 3;
       continue;
     }
     if (s.substr(lt, 9) === '<![CDATA[') {
-      const end = s.indexOf(']]>', lt + 9);
-      addText(s.substring(lt + 9, end < 0 ? s.length : end), true);
-      i = end < 0 ? s.length : end + 3;
+      const dataEnd = s.indexOf(']]>', lt + 9);
+      addText(s.substring(lt + 9, dataEnd < 0 ? s.length : dataEnd), true);
+      i = dataEnd < 0 ? s.length : dataEnd + 3;
       continue;
     }
     const next = s.charAt(lt + 1);
     if (next === '!' || next === '?') {
-      const end = s.indexOf('>', lt);
-      i = end < 0 ? s.length : end + 1;
+      const oddEnd = s.indexOf('>', lt);
+      i = oddEnd < 0 ? s.length : oddEnd + 1;
       continue;
     }
     if (next === '/') {
-      const end = s.indexOf('>', lt);
-      if (end < 0) break;
-      const tag = s.substring(lt + 2, end).trim().toLowerCase();
-      for (let n = at; n && n !== root; n = n.up) if (n.tag === tag) { at = n.up; break; }
-      i = end + 1;
+      const closeEnd = s.indexOf('>', lt);
+      if (closeEnd < 0) break;
+      closeNamed(s.substring(lt + 2, closeEnd).trim().toLowerCase());
+      i = closeEnd + 1;
       continue;
     }
     if (!/[A-Za-z_]/.test(next)) { addText('<'); i = lt + 1; continue; }
