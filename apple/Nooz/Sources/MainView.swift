@@ -5,7 +5,7 @@ import SwiftUI
 struct MainView: View {
     @EnvironmentObject private var model: Model
     @State private var chosen: String?
-    @State private var open: Story?
+    @State private var current: Story?
     @State private var sheet: Sheet?
     // Without this an iPad held upright opens on an empty page with the list tucked away.
     @State private var columns = NavigationSplitViewVisibility.all
@@ -18,15 +18,15 @@ struct MainView: View {
                 .navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 480)
         } detail: {
             NavigationStack {
-                if let open {
-                    ArticleView(story: open, siblings: model.stories) { chosen = $0.id }.id(open.id)
+                if let current {
+                    ArticleView(story: current, siblings: model.stories) { chosen = $0.id }.id(current.id)
                 } else {
                     Text(model.tr("reader_select_article")).foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity).background(model.field)
                 }
             }
         }
         .navigationSplitViewStyle(.balanced)
-        .onChange(of: chosen) { id in open = model.stories.first { $0.id == id } }
+        .onChange(of: chosen) { id in current = model.stories.first { $0.id == id } }
         .sheet(item: $sheet) { which in
             NavigationStack {
                 switch which {
