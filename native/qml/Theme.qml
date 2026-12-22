@@ -27,13 +27,13 @@ QtObject {
 
     function dp(n) { return Math.round(n * unit) }
 
-    readonly property string sans: regular.name
-    readonly property string wordmark: print.name
-    readonly property string reading: font === "serif" ? serif.name : (font === "print" ? print.name : regular.name)
+    readonly property string sans: sansFile.name
+    readonly property string wordmark: printFile.name
+    readonly property string reading: font === "serif" ? serifFile.name : (font === "print" ? printFile.name : sansFile.name)
 
-    property FontLoader regular: FontLoader { source: "../fonts/hyle_grotesk_classic_regular.ttf" }
-    property FontLoader bold: FontLoader { source: "../fonts/hyle_grotesk_classic_bold.ttf" }
-    property FontLoader print: FontLoader { source: "../fonts/hyle_print_regular.ttf" }
-    property FontLoader printHeavy: FontLoader { source: "../fonts/hyle_print_heavy.ttf" }
-    property FontLoader serif: FontLoader { source: "../fonts/pt_serif_regular.ttf" }
+    property FontLoader sansFile: FontLoader { source: "../fonts/hyle_grotesk_classic_regular.ttf" }
+    property FontLoader sansBoldFile: FontLoader { source: "../fonts/hyle_grotesk_classic_bold.ttf" }
+    property FontLoader printFile: FontLoader { source: "../fonts/hyle_print_regular.ttf" }
+    property FontLoader printHeavyFile: FontLoader { source: "../fonts/hyle_print_heavy.ttf" }
+    property FontLoader serifFile: FontLoader { source: "../fonts/pt_serif_regular.ttf" }
 }
