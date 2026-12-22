@@ -62,6 +62,10 @@ Item {
             app = make()
         }
         function cleanup() { app = null }
+        function test_00_an_empty_word_is_kept_as_one() {
+            app.session.setPref("nothing", "")
+            compare(app.session.store.setting("nothing", "missing"), "")
+        }
 
         function find(name) {
             var it = findChild(app, name)

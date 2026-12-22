@@ -14,7 +14,9 @@ export function qtLikeDb() {
       db.exec('BEGIN');
       try {
         fn({
-          executeSql(sql, args = []) {
+          executeSql(sql, given = []) {
+            // As Qt does it: this is what a source with no region ran into.
+            const args = given.map((a) => (a === '' ? null : a));
             const st = db.prepare(sql);
             if (/^\s*SELECT/i.test(sql)) { const rows = st.all(...args); return { rows: { length: rows.length, item: (i) => rows[i] }, rowsAffected: 0 }; }
             return { rows: { length: 0, item: () => undefined }, rowsAffected: Number(st.run(...args).changes) };

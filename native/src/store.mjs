@@ -29,7 +29,25 @@ const SCHEMA = [
 const likeTerm = (t) => '%' + t.replace(/[\\%_]/g, (c) => '\\' + c) + '%';
 export const searchTerms = (q) => String(q || '').toLowerCase().split(/\s+/).filter((t) => t).slice(0, 8);
 
-export function createStore(db) {
+/**
+ * Qt binds an empty string as NULL. So an empty one is written into the statement
+ * instead, where it stays what it is. None of the SQL here has a `?` in quotes.
+ */
+function bound(tx, sql, args) {
+  const kept = [];
+  let next = 0;
+  const text = sql.replace(/\?/g, () => {
+    const value = args[next];
+    next += 1;
+    if (value === '') return "''";
+    kept.push(value);
+    return '?';
+  });
+  return tx.executeSql(text, kept);
+}
+
+export function createStore(database) {
+  const db = { transaction: (fn) => database.transaction((tx) => fn({ executeSql: (sql, args) => bound(tx, sql, args || []) })) };
   const run = (sql, args) => {
     let out = [];
     db.transaction((tx) => { out = rows(tx.executeSql(sql, args || [])); });
