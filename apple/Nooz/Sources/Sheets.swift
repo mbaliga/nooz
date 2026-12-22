@@ -10,6 +10,7 @@ private struct SheetFrame: ViewModifier {
     func body(content: Content) -> some View {
         content.navigationTitle(title).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(model.tr("onboarding_done")) { dismiss() } } }
+            .modifier(Notice(on: true))
     }
 }
 
@@ -180,10 +181,10 @@ struct LoomView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(model.tr("loom_stream_action", model.topicName(t.topic), t.flowed, t.opened)).font(.hyle(15, relativeTo: .subheadline))
                         GeometryReader { space in
-                            let most = Double(max(1, flow.first?.flowed ?? 1))
+                            let each = Double(space.size.width) / Double(max(1, flow.first?.flowed ?? 1))
                             VStack(alignment: .leading, spacing: 2) {
-                                Model.color(t.topic).frame(width: space.size.width * Double(t.flowed) / most, height: 12)
-                                Color.primary.frame(width: space.size.width * Double(t.opened) / most, height: 5)
+                                Model.color(t.topic).frame(width: each * Double(t.flowed), height: 12)
+                                Color.primary.frame(width: each * Double(t.opened), height: 5)
                             }
                         }.frame(height: 19).accessibilityHidden(true)
                     }

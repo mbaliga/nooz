@@ -51,7 +51,7 @@ jobs:
           mkdir -p apple/build
           xcodebuild build-for-testing -project apple/Nooz.xcodeproj -scheme Nooz \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath apple/build/dd \
-            CODE_SIGNING_ALLOWED=NO | tee apple/build/build.log | grep -E "error:|warning: .*Nooz|BUILD|TEST" || { tail -60 apple/build/build.log; exit 1; }
+            CODE_SIGN_IDENTITY=- | tee apple/build/build.log | grep -E "error:|warning: .*Nooz|BUILD|TEST" || { tail -60 apple/build/build.log; exit 1; }
       - name: Use the app on an iPhone and an iPad simulator
         run: |
           set -o pipefail
@@ -67,7 +67,7 @@ jobs:
             echo "$kind $id"
             mkdir -p "/tmp/shots/$kind"
             TEST_RUNNER_SHOTS="/tmp/shots/$kind" xcodebuild test-without-building -project apple/Nooz.xcodeproj -scheme Nooz \
-              -destination "id=$id" -derivedDataPath apple/build/dd CODE_SIGNING_ALLOWED=NO | tee "apple/build/test-$kind.log" | grep -E "error:|Test Case|TEST|failed" || { tail -80 "apple/build/test-$kind.log"; exit 1; }
+              -destination "id=$id" -derivedDataPath apple/build/dd | tee "apple/build/test-$kind.log" | grep -E "error:|Test Case|TEST|failed" || { tail -80 "apple/build/test-$kind.log"; exit 1; }
           done
       - name: Pictures of the screens, as text, to look at from the log
         if: always()

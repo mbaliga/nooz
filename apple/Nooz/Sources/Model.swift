@@ -72,9 +72,11 @@ final class Model: ObservableObject {
 
     private func loadWords() async throws {
         guard let engine else { return }
-        let tag: String = language.isEmpty ? try await engine.call("match", Locale.preferredLanguages.first ?? "en") : language
-        words = try await engine.call("words", tag)
-        rightToLeft = languages.contains { $0.tag == tag && $0.dir == "rtl" }
+        var tag = language
+        if tag.isEmpty { tag = try await engine.call("match", Locale.preferredLanguages.first ?? "en") }
+        let chosen = tag
+        words = try await engine.call("words", chosen)
+        rightToLeft = languages.contains { $0.tag == chosen && $0.dir == "rtl" }
     }
 
     func tr(_ key: String, _ arguments: CVarArg...) -> String {

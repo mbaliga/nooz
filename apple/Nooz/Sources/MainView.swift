@@ -39,7 +39,16 @@ struct MainView: View {
             .environmentObject(model)
             .environment(\.layoutDirection, model.rightToLeft ? .rightToLeft : .leftToRight)
         }
-        .alert(model.notice ?? "", isPresented: Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } })) {
+        .modifier(Notice(on: sheet == nil))
+    }
+}
+
+/// Says what just happened, on whichever page is in front: a sheet hides an alert that belongs to the page under it.
+struct Notice: ViewModifier {
+    @EnvironmentObject private var model: Model
+    let on: Bool
+    func body(content: Content) -> some View {
+        content.alert(model.notice ?? "", isPresented: Binding(get: { on && model.notice != nil }, set: { if !$0 { model.notice = nil } })) {
             Button(model.tr("onboarding_done")) { model.notice = nil }
         }
     }
@@ -171,9 +180,10 @@ struct FlowBar: View {
         let flowed = flow.reduce(0) { $0 + $1.flowed }, opened = flow.reduce(0) { $0 + $1.opened }
         VStack(alignment: .leading, spacing: 6) {
             GeometryReader { space in
+                let whole = Double(space.size.width) - Double(flow.count - 1)
                 HStack(alignment: .top, spacing: 1) {
                     ForEach(flow) { t in
-                        let width = max(0, (space.size.width - Double(flow.count - 1)) * Double(t.flowed) / Double(max(1, flowed)))
+                        let width: Double = max(0, whole * Double(t.flowed) / Double(max(1, flowed)))
                         VStack(alignment: .leading, spacing: 2) {
                             Model.color(t.topic).frame(width: width, height: 10)
                             Color.primary.frame(width: width * Double(t.opened) / Double(max(1, t.flowed)), height: 3)

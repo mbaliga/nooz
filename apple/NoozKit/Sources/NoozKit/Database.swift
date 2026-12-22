@@ -19,7 +19,8 @@ final class Database {
     /// `{"rows": [...], "changed": n}`, or `{"error": "..."}`.
     func run(_ sql: String, _ arguments: String) -> String {
         do {
-            return try Self.json(["rows": execute(sql, arguments), "changed": Int(sqlite3_changes(handle))])
+            let rows = try execute(sql, arguments)
+            return try Self.json(["rows": rows, "changed": Int(sqlite3_changes(handle))] as [String: Any])
         } catch {
             return (try? Self.json(["error": "\(error)"])) ?? #"{"error":"unknown"}"#
         }
