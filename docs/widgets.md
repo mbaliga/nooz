@@ -214,7 +214,7 @@ no new file to leak into backup. Withheld from the home screen: source-declared 
 items. Shown on purpose (you place the widget to see them): news headlines from your
 sources, the headlines of articles you clipped, source names, and aggregate topic shares.
 No article text and no excerpts. The Clippings widget is a list of your own saves, item by
-item; there is no "counts only" setting for it yet (see STATE.md D60: an owner decision).
+item; there is no "counts only" setting for it yet (see STATE.md D66: an owner decision).
 
 ## Strings
 

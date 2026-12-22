@@ -2420,6 +2420,91 @@ respect as the CI-caught log above.
   add the setting, and whether counts-only should be the default.
   **Not verified:** anything on a device. No launcher has drawn these yet; the
   owner-verify list in `docs/widgets.md` is the open work.
+- **D67 — The owner's revised icon, and one master for every copy of it
+  (2026-11-04).** The owner supplied revised artwork: the same newspaper, now
+  with the circled ASOC mark at its top-right corner, on a black rounded plate
+  (1100px). It is committed verbatim as `tools/icon/master.png`, and
+  `tools/icon/generate.py` derives every icon file from it: the 15 launcher
+  mipmaps, the store `icon.png`, and the web reader's icons.
+  **Why a generator.** Both earlier swaps were done by hand: D32's pixel art,
+  then twenty minutes later the current newspaper (`205f1fc`, which STATE
+  never recorded). Both left the web reader behind: from 2026-08-12 the
+  Android app showed the newspaper while
+  the web reader's favicon, manifest and home-screen icon still showed the
+  original serif wordmark (and its `icon-192.png` was really 512px). With one
+  master and one command, the copies can't drift apart.
+  **Same geometry as D32, now computed.** A flood fill from the canvas edge
+  separates the drawing from its plate. That cleans the plate's compression
+  noise (levels 1–6 of 255) to true black while keeping the dark linework
+  inside the paper part of the drawing. The drawing is then scaled about the
+  artwork's own centre so its furthest pixel lands 35.5dp out, just inside the
+  36dp circle mask. That furthest pixel is now the mark rather than a paper
+  corner, so the paper is ~5% smaller on the launcher than in D32 (55dp wide,
+  was 58dp). The alternative was clipping the mark on every circle-masked
+  launcher, Pixel's default included. The monochrome layer keeps `205f1fc`'s
+  luminance-as-alpha knockout: D32's filled silhouette was a featureless slab
+  once the artwork became a plain rectangle.
+  **At launcher sizes the mark is a dot:** ~5px across on the xxxhdpi
+  foreground, ~10px in the 512px store icon. That is the artwork's own
+  proportion (the mark is ~2% of the canvas), recorded here rather than changed.
+  **Web reader.** It gains a `maskable` icon (the web's adaptive icon, fitted to
+  its 40% safe zone with the same margin) and a full-square 180px
+  `apple-touch-icon` for iOS to round. `vercel.json` serves `web/icons/` as
+  `immutable` for a year, so replacing the files in place would have left
+  returning browsers on the old icon until 2027. Instead each filename carries
+  a hash of its pixels, and the generator rewrites `manifest.webmanifest` and
+  `index.html` to match.
+  The store icon is now a 32-bit PNG (fully opaque), the format Play asks for.
+  The legacy `ic_launcher.png`, which no minSdk-31 device ever shows, is now
+  the artwork as drawn, rounded plate included, rather than a filled square.
+  Verified by rendering the adaptive icon under circle, squircle,
+  rounded-square and teardrop masks, Android 13 themed icons in light and dark,
+  48–144px home-screen sizes, Play's corner mask, the maskable icon against its
+  safe zone, and iOS's mask. A second run of the generator is byte-identical.
+  Not seen on a device (none here); CI's assemble and lint are the resource
+  check.
+- **D68 — Flash is a ticker and a deck, Cast works, sizes have names again, and
+  page turn turns pages (2026-11-27).** From the owner's device and screenshots.
+  **Cast never worked in a release build.** Its dictionary was bundled as
+  `kokoro_lexicon_us.tsv.gz`; the Android build unpacks an asset named `.gz` and
+  ships it as `kokoro_lexicon_us.tsv`, so `assets.open("...tsv.gz")` found nothing
+  and the card said "pronunciation dictionary didn't load". Found by opening the
+  release `.aab`, not by reading the code, which looked fine. The asset is now
+  `.tsv.bin`, the loader checks the gzip magic bytes rather than assuming, and
+  `AssetPackagingTest` fails on any `*.gz` asset. Separately, Cast on the Stand
+  said "Open an article to narrate it", because no article is ever open there; it
+  now reads a short briefing of the day's lead stories. **Audio correctness after
+  the dictionary loads is still unverified on a device.**
+  **Nooz Flash** asked a model to squeeze the day into ten words and expanded into
+  every headline on "go deeper"; it needed a download or a key and often echoed
+  the headlines back. It is now a slim live ticker of the stories **two or more of
+  the reader's own sources carry** (`FlashDesk`, over `StoryClustering`), which
+  opens a deck: one story per screen, trimmed to about 15 seconds, the sources
+  that carried it named, and a last card that says it is the last and states its
+  denominator. One rule, stated on the strip, nothing scored for engagement, no
+  push: "as it comes in" means as the app's own refresh brings items in. It
+  stands still when system animations are off. No model, key or network, so the
+  digest path was removed from the view model, the Stand card and `AppContainer`
+  (the inference module still has `digest()`, now unused). Grouping is the
+  existing headline-word heuristic and can miss pairings or over-merge, which is
+  why the sources are always shown. The web reader's Flash is not changed.
+  **Reading settings:** Rice / Peanut / Almond are back as quick picks over the
+  size slider (D64 had replaced them); they set the same multiplier. The owner's
+  message said "raisin"; the code and the owner's earlier mock say Peanut.
+  **Page turn** was the list scrolling by a screen per tap. It is now measured
+  pages (`PagePlanner`, whole lines, a paragraph carries over) in a pager whose
+  departing page hinges at its left edge over a shadow, like the web newspaper's
+  turn. Taps and vertical swipes turn pages; sideways drags still open the Stand
+  and Settings. Long-press definitions and loaded-language marks still work
+  (each run is a `LensAnnotatedParagraph`); the mid-article reading aside is not
+  shown in this mode, and a mark that straddles a page break is only marked
+  where its trigger word is. The spine stays on the left for right-to-left
+  languages. TalkBack gets next/previous page actions and "page N of M".
+  `FlashDesk` and `PagePlanner` are pure with 23 tests (239 in `:core:model`,
+  run here); none of the Compose is device-verified, so CI's assemble and lint
+  are its only compile check and the first real look is the next build.
+  New strings are English-only until translated; they are new keys so no
+  language keeps the old "ten words" claim.
 
 ## Schema versions
 - Data model: **v2**, materialized in Room (`SourceEntity`, `ItemEntity`,
@@ -2527,9 +2612,12 @@ Marvel/Loki/TVA references anywhere (loom image guides form only, never copy).
 **Decided by the owner** (not by this build):
 - The app name — **"Nooz"** — delivered via the owner's own design mocks on
   2026-07-10 and applied per decision D5.
-- The app icon — the owner's 512×512 logo (2026-07-11/12 mock drop), applied
-  per decision D6 (launcher mipmaps + `fastlane/.../images/icon.png`). No
-  longer reserved/open.
+- The app icon — the owner's artwork, first applied per decision D6
+  (2026-07-11/12 mock drop), redrawn per D32 (2026-08-12), and revised with the
+  ASOC mark per D67 (2026-11-04). The current artwork is
+  `tools/icon/master.png`. Every icon file (launcher mipmaps,
+  `fastlane/.../images/icon.png`, `web/icons/`) is generated from it by
+  `tools/icon/generate.py`. No longer reserved/open.
 - The applicationId/package — **`dev.asystemofcells.nooz`** — forced by the
   owner's Play Console listing (2026-07-20); applied via a new
   `riverwip.applicationId` property, `AppInfo.PACKAGE_BASE`, and the `full`

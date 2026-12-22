@@ -360,6 +360,7 @@ fun ArticleListScreen(
             noozFlashEnabled = noozFlashEnabled,
             noozCastEnabled = noozCastEnabled,
             onOpenSetup = onOpenEditSettings,
+            onOpenItem = onOpenItem,
             modifier = Modifier.padding(horizontal = Tokens.Spacing.md),
         )
 

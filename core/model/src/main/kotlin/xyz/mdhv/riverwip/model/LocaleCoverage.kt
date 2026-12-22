@@ -9,7 +9,7 @@ package xyz.mdhv.riverwip.model
  */
 object LocaleCoverage {
     /** Strings in the base catalogue — the denominator. */
-    const val TOTAL = 395
+    const val TOTAL = 422
 
     /** BCP 47 tag -> strings translated. Absent means none, so English. */
     val TRANSLATED: Map<String, Int> = mapOf(
@@ -17,7 +17,7 @@ object LocaleCoverage {
     "as" to 374,
     "bn" to 374,
     "de" to 374,
-    "en" to 395,
+    "en" to 422,
     "es" to 374,
     "fa" to 374,
     "fr" to 374,
