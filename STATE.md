@@ -2533,8 +2533,8 @@ respect as the CI-caught log above.
   - *"It stays on your phone" was not true of backups.* `allowBackup` was on, so the
     reading log and the reader's API key went to their Google account's backup. Cloud
     backup is off; moving to a new phone still carries everything but the key and the
-    models. The key is now sealed by the Android Keystore, which the code had been
-    calling a stopgap since D18.
+    models. The key is now sealed by the Android Keystore; the code had
+    called plain storage a stopgap to fix before a release.
   - *An empty Stand sent people in circles.* With a region that hid everything it said
     "tap to check again"; offline, it offered a fetch. `StandEmpty` names the reason
     and the tap does the thing that helps.
@@ -2556,6 +2556,10 @@ respect as the CI-caught log above.
   is ever contacted. It now lists every request the app can make, and so do the Play
   answers. CI fails if a library adds a permission, or if the listing outgrows Play's
   limits.
+  **The launcher icon** is the generated adaptive set (D67), themed layer included, which is
+  what versionCode 8 shipped to testers. `main` had since installed the same artwork as plain
+  PNGs (`f2707a7`), square and round; Android puts a plain PNG on a white plate at a smaller
+  size, so those, and the `roundIcon` that pointed at them, are gone.
   **Not verified:** anything on a device; see `DEVICE_CHECKS.md`.
 - **D70 — iOS companion shell + CI lane (2026-11-17).** Owner request: macOS, iOS,
   Windows and Ubuntu Touch builds happen on GitHub Actions; Apple bundle ids are
