@@ -61,7 +61,10 @@ Item {
             database = "nooz-test-" + Date.now() + "-" + Math.floor(Math.random() * 1e6)
             app = make()
         }
-        function cleanup() { app = null }
+        function cleanup() {
+            if (app) tryCompare(app.session, "refreshing", false)
+            app = null
+        }
         function test_00_an_empty_word_is_kept_as_one() {
             app.session.setPref("nothing", "")
             compare(app.session.store.setting("nothing", "missing"), "")
@@ -96,6 +99,19 @@ Item {
             try { grabImage(app).save("shots/" + name + ".png") } catch (e) { console.log("no picture of " + name + ": " + e) }
         }
 
+        function test_00_adding_an_address() {
+            var got = null
+            app.session.addByUrl("one.example/feed", function (r) { got = r })
+            tryVerify(function () { return got !== null })
+            compare(JSON.stringify(got), '{"added":"The One Example"}')
+            compare(app.session.sources().length, 1)
+            tryCompare(app.session, "workerReady", true)
+            got = null
+            app.session.addByUrl("https://one.example/feed", function (r) { got = r })
+            tryVerify(function () { return got !== null }, 5000, "and with the parsing thread")
+            compare(JSON.stringify(got), '{"added":"The One Example"}')
+        }
+
         function test_01_a_first_run_has_two_ways_on_and_asks_the_network_nothing() {
             verify(find("empty").visible)
             verify(find("quickSetup").visible)
@@ -113,7 +129,10 @@ Item {
             settled()
             find("address").text = "one.example/feed"
             press("addButton")
-            tryVerify(function () { return app.session.sources().length === 1 })
+            tryVerify(function () { return root.asked.length === 1 }, 5000, "the address was asked for")
+            tryCompare(app.page, "adding", false)
+            compare(app.page.addError, "")
+            compare(app.session.sources().length, 1)
             compare(app.session.sources()[0].title, "The One Example")
             find("address").text = "nowhere at all"
             press("addButton")
@@ -123,6 +142,8 @@ Item {
             settled()
             tryCompare(find("stand"), "count", 3)
             picture("2-stand")
+            var first = nth(find("stories"), 0)
+            verify(first.mapToItem(app, 0, 0).y >= find("controls").mapToItem(app, 0, find("controls").height).y, "the first story is below the filters")
 
             var list = find("stories")
             mouseClick(nth(list, 0))
@@ -223,11 +244,11 @@ Item {
             find("sourceFilter").text = "bbc"
             tryVerify(function () { return list.count > 0 && list.count < 42 })
             picture("5-sources")
-            var row = nth(list, 0)
-            verify(!row.checked)
-            mouseClick(row)
+            list.show(0)
+            verify(!list.itemAt(0).checked)
+            mouseClick(list.itemAt(0))
             compare(app.session.sources().length, 1)
-            verify(nth(list, 0).checked)
+            verify(list.itemAt(0).checked)
             compare(app.session.importOpml(app.session.exportOpml()), 1)
         }
 

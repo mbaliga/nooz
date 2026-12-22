@@ -100,7 +100,7 @@ FocusScope {
     ListView {
         id: list
         objectName: "stories"
-        anchors { top: searchRow.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
+        anchors { top: controls.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
         clip: true
         focus: true
         model: stories
@@ -118,21 +118,6 @@ FocusScope {
         onContentYChanged: if (dragging) pulled = verticalOvershoot < -theme.dp(72)
         onDragEnded: if (pulled) { pulled = false; app.session.refresh() }
 
-        header: Column {
-            width: list.width
-            Item {
-                width: parent.width
-                height: list.dragging && list.verticalOvershoot < 0 && !app.session.offline ? theme.dp(24) : 0
-                visible: height > 0
-                Words { anchors.centerIn: parent; size: 12; dim: true; text: app.tr(list.pulled ? "pull_release" : "pull_more") }
-            }
-            Loader {
-                width: parent.width
-                active: stand.held > 0
-                height: item ? item.height : 0
-                sourceComponent: controls
-            }
-        }
         delegate: StoryRow {
             width: list.width
             headline: model.headline; source: model.source; topic: model.topic; summary: model.summary
@@ -148,11 +133,26 @@ FocusScope {
         }
     }
 
+    Words {
+        anchors { horizontalCenter: list.horizontalCenter; top: list.top; topMargin: theme.dp(8) }
+        visible: list.dragging && list.verticalOvershoot < -theme.dp(30) && !app.session.offline
+        size: 12
+        dim: true
+        text: app.tr(list.pulled ? "pull_release" : "pull_more")
+    }
+
     QtObject { id: bar; property var flow: [] }
-    Component {
+    // Above the list rather than its header: a ListView does not make room for a
+    // header that grows after its rows are there.
+    Item {
         id: controls
+        objectName: "controls"
+        anchors { top: searchRow.bottom; left: parent.left; right: parent.right }
+        visible: stand.held > 0
+        height: stand.held > 0 ? band.height : 0
         Column {
-            width: list.width
+            id: band
+            width: parent.width
             FlowBar { width: parent.width; flow: bar.flow; visible: bar.flow.length > 0; onClicked: app.openLoom() }
             Flickable {
                 width: parent.width

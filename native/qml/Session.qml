@@ -153,7 +153,8 @@ Item {
         refreshing = true
         landed = 0
         total = store.sources().length
-        fetcher.refresh(function (done, all) { landed = done; total = all; changed() }, function (result) {
+        fetcher.refresh(function (done, all) { if (!session) return; landed = done; total = all; changed() }, function (result) {
+            if (!session) return
             refreshing = false
             lastResult = result
             if (result.failed < result.tried) setPref("lastRefresh", now())

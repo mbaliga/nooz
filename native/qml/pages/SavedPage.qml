@@ -18,6 +18,7 @@ FocusScope {
         focus: true
         activeFocusOnTab: true
         model: page.saved
+        currentIndex: -1
         ScrollBar.vertical: ScrollBar { }
         Keys.onReturnPressed: if (currentItem) currentItem.clicked()
         delegate: StoryRow {

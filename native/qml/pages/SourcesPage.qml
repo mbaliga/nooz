@@ -65,103 +65,117 @@ FocusScope {
         title: app.tr("sources_title")
         TextButton { objectName: "done"; label: app.tr("onboarding_done"); visible: page.mine.length > 0; onClicked: page.done() }
     }
-    ListView {
+    // Rows and form in one column, not a list with a header, because the form grows
+    // and shrinks: an error, several feeds to pick from, the regions.
+    Flickable {
         id: list
         objectName: "sourceList"
+        readonly property alias count: repeated.count
+        function itemAt(n) { return repeated.itemAt(n) }
+        function show(n) { contentY = Math.max(0, Math.min(contentHeight - height, column.y + repeated.itemAt(n).y - height / 2)) }
         anchors { top: header.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
+        contentHeight: column.height
         clip: true
-        model: rows
+        flickableDirection: Flickable.VerticalFlick
         ScrollBar.vertical: ScrollBar { }
-        delegate: Press {
-            id: row
+        Column {
+            id: column
             width: list.width
-            height: Math.max(theme.dp(60), text.height + theme.dp(20))
-            checkable: true
-            checked: model.chosen
-            label: model.title
-            onClicked: page.toggle(rows.get(index))
             Column {
-                id: text
-                anchors { left: parent.left; right: mark.left; leftMargin: theme.dp(16); rightMargin: theme.dp(12); verticalCenter: parent.verticalCenter }
-                spacing: theme.dp(2)
-                Words { width: parent.width; text: model.title; size: 16; strong: model.chosen; Accessible.ignored: true }
-                Words {
-                    width: parent.width
-                    size: 12
-                    dim: true
-                    text: model.chosen && model.error ? app.tr(model.error) : model.url.replace(/^https:\/\/(www\.)?/, "").replace(/\/.*$/, "")
+                id: form
+                width: list.width
+                padding: theme.dp(16)
+                spacing: theme.dp(10)
+                readonly property real inner: width - theme.dp(32)
+                Words { width: form.inner; dim: true; size: 13; text: app.tr("add_hint") }
+                Row {
+                    width: form.inner
+                    spacing: theme.dp(8)
+                    Field { id: address; objectName: "address"; width: parent.width - addButton.width - parent.spacing; label: app.tr("edit_feed_or_site_url"); inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase; onAccepted: addButton.clicked()
+                        Connections { target: page; onAdded: address.text = "" } }
+                    TextButton { id: addButton; objectName: "addButton"; filled: true; enabled: !page.adding; label: app.tr(page.adding ? "sources_checking" : "sources_add_button"); onClicked: if (address.text.trim() !== "" && !page.adding) page.add(address.text) }
                 }
-            }
-            Rectangle {
-                id: mark
-                anchors { right: parent.right; rightMargin: theme.dp(16); verticalCenter: parent.verticalCenter }
-                width: theme.dp(28); height: width; radius: width / 2
-                color: model.chosen ? theme.ink : "transparent"
-                border { width: theme.dp(1.5); color: model.chosen ? theme.ink : theme.inkDim }
-                Icon { anchors.centerIn: parent; size: 18; name: model.chosen ? "check" : "plus"; color: model.chosen ? theme.field : theme.ink }
-            }
-            Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: theme.dp(16); rightMargin: theme.dp(16) } height: 1; color: theme.line }
-        }
-        header: Column {
-            id: form
-            width: list.width
-            padding: theme.dp(16)
-            spacing: theme.dp(10)
-            readonly property real inner: width - theme.dp(32)
-            Words { width: form.inner; dim: true; size: 13; text: app.tr("add_hint") }
-            Row {
-                width: form.inner
-                spacing: theme.dp(8)
-                Field { id: address; objectName: "address"; width: parent.width - addButton.width - parent.spacing; label: app.tr("edit_feed_or_site_url"); inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase; onAccepted: addButton.clicked()
-                    Connections { target: page; onAdded: address.text = "" } }
-                TextButton { id: addButton; objectName: "addButton"; filled: true; enabled: !page.adding; label: app.tr(page.adding ? "sources_checking" : "sources_add_button"); onClicked: if (address.text.trim() !== "" && !page.adding) page.add(address.text) }
-            }
-            Words { objectName: "addError"; width: form.inner; visible: page.addError !== ""; strong: true; size: 14; text: page.addError; Accessible.role: Accessible.AlertMessage; Accessible.name: text }
-            Words { width: form.inner; visible: page.choices.length > 0; size: 14; text: app.tr("edit_pick_a_feed") }
-            Repeater {
-                model: page.choices
-                TextButton { label: modelData.title; onClicked: page.add(modelData.url) }
-            }
-            Flow {
-                width: form.inner
-                spacing: theme.dp(8)
-                TextButton {
-                    visible: app.host !== null && !!app.host.importFile
-                    label: app.tr("edit_import_opml")
-                    onClicked: app.host.importFile(function (text) {
-                        var n = app.session.importOpml(text)
-                        app.say(n ? app.tr("edit_import_done", [n]) : app.tr("edit_import_failed"))
-                    })
+                Words { objectName: "addError"; width: form.inner; visible: page.addError !== ""; strong: true; size: 14; text: page.addError; Accessible.role: Accessible.AlertMessage; Accessible.name: text }
+                Words { width: form.inner; visible: page.choices.length > 0; size: 14; text: app.tr("edit_pick_a_feed") }
+                Repeater {
+                    model: page.choices
+                    TextButton { label: modelData.title; onClicked: page.add(modelData.url) }
                 }
-                TextButton {
-                    objectName: "export"
-                    visible: page.mine.length > 0
-                    label: app.tr("edit_export_opml")
-                    onClicked: {
-                        var opml = app.session.exportOpml()
-                        if (app.host && app.host.exportFile) app.host.exportFile("nooz-sources.opml", opml, function (ok) { app.say(app.tr(ok ? "export_done" : "export_failed")) })
-                        else { app.copy(opml); app.say(app.tr("export_copied")) }
+                Flow {
+                    width: form.inner
+                    spacing: theme.dp(8)
+                    TextButton {
+                        visible: app.host !== null && !!app.host.importFile
+                        label: app.tr("edit_import_opml")
+                        onClicked: app.host.importFile(function (text) {
+                            var n = app.session.importOpml(text)
+                            app.say(n ? app.tr("edit_import_done", [n]) : app.tr("edit_import_failed"))
+                        })
+                    }
+                    TextButton {
+                        objectName: "export"
+                        visible: page.mine.length > 0
+                        label: app.tr("edit_export_opml")
+                        onClicked: {
+                            var opml = app.session.exportOpml()
+                            if (app.host && app.host.exportFile) app.host.exportFile("nooz-sources.opml", opml, function (ok) { app.say(app.tr(ok ? "export_done" : "export_failed")) })
+                            else { app.copy(opml); app.say(app.tr("export_copied")) }
+                        }
+                    }
+                }
+                Field { id: filter; objectName: "sourceFilter"; width: form.inner; label: app.tr("edit_search_sources"); onTextChanged: page.typed = text }
+                Flow {
+                    width: form.inner
+                    spacing: theme.dp(6)
+                    Chip { objectName: "mineChip"; label: app.tr("list_topic_count", [app.tr("edit_selected"), page.mine.length]); checked: page.region === "" && filter.text === ""; onClicked: { filter.text = ""; page.region = "" } }
+                    Repeater {
+                        model: page.regions
+                        Chip { objectName: "region_" + modelData; label: app.regionName(modelData); checked: page.region === modelData && filter.text === ""; onClicked: { filter.text = ""; page.region = modelData } }
                     }
                 }
             }
-            Field { id: filter; objectName: "sourceFilter"; width: form.inner; label: app.tr("edit_search_sources"); onTextChanged: page.typed = text }
-            Flow {
-                width: form.inner
-                spacing: theme.dp(6)
-                Chip { objectName: "mineChip"; label: app.tr("list_topic_count", [app.tr("edit_selected"), page.mine.length]); checked: page.region === "" && filter.text === ""; onClicked: { filter.text = ""; page.region = "" } }
-                Repeater {
-                    model: page.regions
-                    Chip { objectName: "region_" + modelData; label: app.regionName(modelData); checked: page.region === modelData && filter.text === ""; onClicked: { filter.text = ""; page.region = modelData } }
+            Repeater {
+                id: repeated
+                model: rows
+                Press {
+                    id: row
+                    width: list.width
+                    height: Math.max(theme.dp(60), text.height + theme.dp(20))
+                    checkable: true
+                    checked: model.chosen
+                    label: model.title
+                    onClicked: page.toggle(rows.get(index))
+                    Column {
+                        id: text
+                        anchors { left: parent.left; right: mark.left; leftMargin: theme.dp(16); rightMargin: theme.dp(12); verticalCenter: parent.verticalCenter }
+                        spacing: theme.dp(2)
+                        Words { width: parent.width; text: model.title; size: 16; strong: model.chosen; Accessible.ignored: true }
+                        Words {
+                            width: parent.width
+                            size: 12
+                            dim: true
+                            text: model.chosen && model.error ? app.tr(model.error) : model.url.replace(/^https:\/\/(www\.)?/, "").replace(/\/.*$/, "")
+                        }
+                    }
+                    Rectangle {
+                        id: mark
+                        anchors { right: parent.right; rightMargin: theme.dp(16); verticalCenter: parent.verticalCenter }
+                        width: theme.dp(28); height: width; radius: width / 2
+                        color: model.chosen ? theme.ink : "transparent"
+                        border { width: theme.dp(1.5); color: model.chosen ? theme.ink : theme.inkDim }
+                        Icon { anchors.centerIn: parent; size: 18; name: model.chosen ? "check" : "plus"; color: model.chosen ? theme.field : theme.ink }
+                    }
+                    Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: theme.dp(16); rightMargin: theme.dp(16) } height: 1; color: theme.line }
                 }
             }
-        }
-        footer: Words {
-            width: list.width
-            padding: theme.dp(20)
-            dim: true
-            size: 13
-            horizontalAlignment: Text.AlignHCenter
-            text: rows.count ? "" : app.tr(page.region === "" && page.typed === "" ? "edit_nothing_selected_title" : "empty_no_results")
+            Words {
+                width: list.width
+                padding: theme.dp(20)
+                dim: true
+                size: 13
+                horizontalAlignment: Text.AlignHCenter
+                text: rows.count ? "" : app.tr(page.region === "" && page.typed === "" ? "edit_nothing_selected_title" : "empty_no_results")
+            }
         }
     }
 }
