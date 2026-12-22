@@ -2561,65 +2561,27 @@ respect as the CI-caught log above.
   PNGs (`f2707a7`), square and round; Android puts a plain PNG on a white plate at a smaller
   size, so those, and the `roundIcon` that pointed at them, are gone.
   **Not verified:** anything on a device; see `DEVICE_CHECKS.md`.
-- **D70 — iOS companion shell + CI lane (2026-11-17).** Owner request: macOS, iOS,
-  Windows and Ubuntu Touch builds happen on GitHub Actions; Apple bundle ids are
-  `com.asoc.<appname>` (`com.asoc.nooz`, in `apple/Config/Identity.xcconfig` only; the
-  NAMES.md row is an owner follow-up outside this repo). Built `apple/`: a SwiftUI +
-  `WKWebView` host for the **web reader**, native `URLSession` replacing `/api/feed`, an
-  in-page Readability shim replacing `/api/article`, `NoozCore` (Foundation-only Swift
-  package), XcodeGen spec, privacy manifest, 1024px icon derived from the one master, and
-  `.github/workflows/ios.yml` (SHA-pinned; Linux logic lane + macOS simulator/archive lane,
-  unsigned, release assets only on tags to a draft).
-  **Honest scope: a companion shell, NOT a port of the Android app.** The plan's native
-  route (CMP iOS, I1 to I5) is not started. Evidence: BUILT-HERE `node --test
-  apple/tests/*.test.mjs` 7/7 (shim output equals `web/api/article.js` output on 3 pages;
-  host-guard vectors agree with both server guards) and `swift test` in `apple/NoozCore`
-  on Linux (Swift 6.0.3), 9/9; web `npm test` 46/46. CODE-ONLY: the SwiftUI/WebKit app
-  target. CI-LANE-WRITTEN: `ios.yml`. NEEDS-DEVICE-VALIDATION: everything in
-  `apple/OWNER_VERIFY.md`. Decisions D-iOS-1..4 in `apple/README.md` (no ATS exceptions,
-  no background fetch, shell before native, bundle id). While merging the porting branch the
-  iOS-PWA test was repointed at D67's content-hashed apple-touch-icon and the plan's
-  duplicate `icon-180.png` dropped (the plan entry is D65; these three entries were
-  D63 to D65 on the porting branch and are D70 to D72 here, as `main` had used those ids).
-- **D71 — Ubuntu Touch thin-client shell + CI lane (2026-11-17).** Owner request: Ubuntu
-  Touch builds happen on GitHub Actions. Built `ubuntu-touch/`: QML + QtWebEngine host for the
-  web reader (bundled to one classic script because Chromium blocks module scripts on `file:`),
-  native feed/article fetching over a console-line bridge (`qml/js/HostBridge.js`, pure and
-  node-tested; `shim/ut-shim.js` page side, reusing `apple/.../ios-shim.js` for Readability),
-  click packaging (CMake + `clickable.yaml`, AppArmor `networking`+`webview` only), a policy
-  lint, a headless Xvfb smoke, and `.github/workflows/ubuntu-touch.yml` (SHA-pinned; job `click`
-  plus advisory Clickable/click-review job; draft-release attach on tags only).
-  **Honest scope: a thin client, NOT a port of the Android app** (plan R12); U1 to U4 untouched.
-  Evidence: BUILT-HERE `node --test ubuntu-touch/tests/*.test.mjs apple/tests/*.test.mjs` 22/22,
-  web `npm test` 46/46, `qmllint` clean, `tests/smoke.sh` PASS (real QtWebEngine 5.15 under Xvfb,
-  x86_64 desktop), an unsigned `nooz.asoc_0.5.0_all.click` built by `click build`.
-  CI-LANE-WRITTEN: `ubuntu-touch.yml`. CODE-ONLY: nothing compiled for a device (QML is
-  interpreted; the device's Qt 5.12 vs the 5.15 used here is a difference). Gaps in
-  `ubuntu-touch/README.md`: OPML/clipping file exchange, 24.04, UT gestures. Decisions
-  D-UT-1..7 there (https only, `QTWEBENGINE_DISABLE_SANDBOX=1` unverified trade-off, provisional
-  click name `nooz.asoc` in `config/identity.env`: NAMES.md row and maintainer are owner
-  follow-ups). Device checklist: `ubuntu-touch/OWNER_VERIFY.md`.
-- **D72 — Linux desktop thin client + CI lane (2026-11-17).** Owner request: builds on GitHub
-  Actions, Linux included. Built `linux-shell/`: a resizable `Desktop.qml` window around the
-  Ubuntu Touch shell (`ubuntu-touch/qml/Main.qml`, shipped unmodified: one shell source), a
-  `bin/nooz` launcher over the system Qt 5 `qmlscene`, a per-user installer, an arch-independent
-  `nooz-linux-thin-client-UNSIGNED-not-for-release.tar.gz`, and `.github/workflows/linux-shell.yml`
-  (SHA-pinned; ubuntu-22.04 and 24.04 matrix; draft-release attach on tags only). It also saves
-  the reader's `blob:`/`data:` exports (OPML, clipping) to `~/Downloads` and refuses other
-  downloads. **Honest scope: a thin client, NOT the plan's Compose Desktop port** (L1 to L7, KMP
-  conversion, untouched; `desktop/` is still the L0 skeleton). Evidence: BUILT-HERE
-  `linux-shell/tests/launcher.test.sh` PASS, `linux-shell/scripts/check.sh` (bash -n, qmllint,
-  identifier lint; shellcheck not installed here), `linux-shell/tests/smoke.sh` PASS (extracted
-  tarball booted under real QtWebEngine 5.15 + Xvfb: reader rendered at 1100 px, both shims,
-  bridge refused an internal address, a `blob:` download saved, data dir `~/.local/share/nooz`),
-  node tests 22/22, web `npm test` 46/46, `./gradlew -p desktop jvmTest` BUILD SUCCESSFUL (first
-  attempt hit a Maven Central 429, rerun passed). CI-LANE-WRITTEN: `linux-shell.yml`; the
-  existing `desktop-linux.yml` actions were also SHA-pinned (not re-run). NEEDS-DEVICE-VALIDATION:
-  everything on a real desktop (`linux-shell/OWNER_VERIFY.md`). Not done: `.desktop` entry/icon
-  and app id (R11, NAMES.md row is an owner follow-up), deb/rpm/Flatpak/Snap (OQ-12), OPML import
-  dialog (needs `qml-module-qtquick-dialogs`, absent here, untested), native Wayland, and the
-  durability risk that distributions are dropping Qt 5 WebEngine. Decisions D-LX-1..6 in
-  `linux-shell/README.md`.
+- **D70 — One core, native screens, in place of the web-view shells (2026-12-22).** The three shells
+  of PR #22 (a WKWebView on iOS, QtWebEngine on Ubuntu Touch and Linux) each wrapped `web/`. The owner
+  asked for native apps, not substitutes, so they are replaced rather than finished. What decides how
+  a feed is read, what an article's text is, which topic a story has, and what is stored is now
+  `native/src`: plain JavaScript with no dependency, because both Qt and iOS carry a JavaScript engine
+  of their own. It shares the topic lexicon with the web reader and is held to the Android app's
+  article test pages, source catalogue and colours by its own tests (`native/tests`).
+  The web reader's address guard refused every host starting with `fc` or `fd` (fcbarcelona.com,
+  fdic.gov) as if it were a private IPv6 address; that is fixed there too.
+- **D71 — Ubuntu Touch and Linux (2026-12-22).** `native/qml`: one QML app, in Lomiri's MainView on the
+  phone (`native/ubuntu-touch`, an all-architecture click for ubuntu-sdk-20.04 that asks for
+  networking and the Content Hub) and in a window on Linux (`native/linux`, a small C++ host and a
+  .deb). `.github/workflows/native.yml` runs the app against a real database on Qt 5.15 and Qt 5.12,
+  installs the .deb on Ubuntu 22.04, 24.04 and 26.04, and starts the click's own page inside the
+  Ubuntu Touch build image. Not proven: anything on a phone or a desktop with a screen.
+  Provisional: the click name `nooz.asoc` and its maintainer (`native/ubuntu-touch/identity.env`).
+- **D72 — iPhone and iPad (2026-12-22).** `apple/`: SwiftUI over `NoozKit`, which runs `native/src` in
+  JavaScriptCore with SQLite and URLSession. `.github/workflows/ios.yml` tests the engine on macOS,
+  walks the core loop on an iPhone and an iPad simulator, and archives an unsigned device build. Not
+  proven: anything on a device, and the network beyond a stand-in for it. Signing, TestFlight and the
+  store need the owner's Apple account.
 
 ## Spike K1: Room-KMP + FTS4 on a desktop JVM (CONTAINER-BUILD-ONLY, linux-x64 JVM)
 Throwaway, in `desktop/spikes/room-fts/` (standalone build; not in the root build, not

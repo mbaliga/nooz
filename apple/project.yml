@@ -1,5 +1,5 @@
-# XcodeGen spec. `xcodegen generate` writes Nooz.xcodeproj (not committed: generated).
-# Needs scripts/stage-web.sh to have run first so Nooz/Resources/web exists.
+# XcodeGen spec. `xcodegen generate` writes Nooz.xcodeproj (not committed).
+# Run scripts/stage.sh first: it brings the core and the fonts.
 name: Nooz
 options:
   deploymentTarget:
@@ -9,11 +9,11 @@ configFiles:
   Debug: Config/Identity.xcconfig
   Release: Config/Identity.xcconfig
 packages:
-  NoozCore:
-    path: NoozCore
+  NoozKit:
+    path: NoozKit
 settings:
   base:
-    SWIFT_VERSION: "5.9"
+    SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1,2"
     CODE_SIGN_STYLE: Manual
     DEVELOPMENT_TEAM: ""
@@ -26,27 +26,20 @@ targets:
       - path: Nooz/Sources
       - path: Nooz/Assets.xcassets
       - path: Nooz/PrivacyInfo.xcprivacy
-      # Staged by scripts/stage-web.sh: the web reader (folder reference, kept as `web/`),
-      # Readability.js (from npm) and the in-page shim.
-      - path: Nooz/Resources/web
-        type: folder
-        buildPhase: resources
-      - path: Nooz/Resources/Readability.js
-        buildPhase: resources
-      - path: Nooz/Resources/ios-shim.js
-        buildPhase: resources
-      - path: Nooz/Resources/Readability-LICENSE.md
+      - path: Nooz/Fonts
         buildPhase: resources
     dependencies:
-      - package: NoozCore
-        product: NoozCore
+      - package: NoozKit
+        product: NoozKit
     info:
       path: Nooz/Info.plist
       properties:
         CFBundleDisplayName: Nooz
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.news
         UILaunchScreen: {}
+        UIAppFonts: [hyle_grotesk_classic_regular.ttf, hyle_grotesk_classic_bold.ttf, hyle_print_regular.ttf, pt_serif_regular.ttf]
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
@@ -56,13 +49,30 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        UIRequiresFullScreen: false
         # Standard HTTPS only: no proprietary or non-exempt cryptography.
         ITSAppUsesNonExemptEncryption: false
-        # No NSAppTransportSecurity exceptions: plain-http feeds are refused natively
-        # (decision D-iOS-1 in apple/README.md). No usage-description keys: the app asks for
-        # no camera, microphone, location, photos or contacts.
+        # No NSAppTransportSecurity exceptions (the core asks only for https) and no
+        # usage descriptions: no camera, microphone, location, photos or contacts.
     settings:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: NO
+  NoozUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [NoozUITests]
+    dependencies:
+      - target: Nooz
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.asoc.nooz.uitests
+schemes:
+  Nooz:
+    build:
+      targets:
+        Nooz: all
+        NoozUITests: [test]
+    test:
+      config: Debug
+      targets: [NoozUITests]

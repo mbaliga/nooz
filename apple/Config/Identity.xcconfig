@@ -7,5 +7,5 @@
 // No team id, no signing identity, no provisioning profile here, ever (signing material is
 // GitHub environment secrets behind approval, applied by the signed lane at build time).
 PRODUCT_BUNDLE_IDENTIFIER = com.asoc.nooz
-MARKETING_VERSION = 0.5.0
-CURRENT_PROJECT_VERSION = 7
+MARKETING_VERSION = 0.5.1
+CURRENT_PROJECT_VERSION = 9

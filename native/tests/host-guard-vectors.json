@@ -1,5 +1,5 @@
 {
-  "_comment": "Hostnames and whether the SSRF guard must refuse them. Mirrors isBlockedTarget in web/api/feed.js and web/api/article.js. Consumed by apple/tests/host-guard.test.mjs (against those functions) and by NoozCoreTests (against HostGuard.swift). Known gap shared by all three: hostnames that only RESOLVE to an internal address (DNS rebinding) are not detected.",
+  "_comment": "Host names, and whether an address with that host is refused as being inside a private network. Held to by native/src/net.mjs and by the web reader's own two server functions (web/api/feed.js, web/api/article.js). A name that only resolves to such an address is not caught by any of them.",
   "cases": [
     { "host": "localhost", "blocked": true },
     { "host": "LOCALHOST", "blocked": true },

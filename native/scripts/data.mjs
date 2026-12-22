@@ -22,15 +22,15 @@ export function starters() {
   return [...kt.matchAll(row)].map((m) => ({ title: JSON.parse('"' + m[2] + '"'), url: m[3], region: m[4] || 'india', quick: quick.indexOf('"' + m[1] + '"') >= 0 }));
 }
 
-/** Every key the QML and the fetcher name, so only those are shipped. */
+/** Every key the screens (QML and Swift) and the fetcher name, so only those are shipped. */
 export function usedKeys() {
   // Built from a topic's or a region's own name.
   const keys = new Set(TOPICS.map((t) => `topic_${t.key}`).concat([...new Set(starters().map((s) => s.region))].map((r) => `region_${r.replace(/-/g, '_')}`)));
-  for (const dir of ['native/qml', 'native/ubuntu-touch', 'native/src', 'native/linux']) {
+  for (const dir of ['native/qml', 'native/ubuntu-touch', 'native/src', 'native/linux', 'apple/Nooz/Sources']) {
     let names = [];
     try { names = readdirSync(join(repo, dir), { recursive: true }); } catch { /* not every host exists in every checkout */ }
     for (const name of names) {
-      if (!/\.(qml|mjs)$/.test(name)) continue;
+      if (!/\.(qml|mjs|swift)$/.test(name)) continue;
       for (const m of read(join(dir, name)).matchAll(/\btr\(\s*(?:[^()'"]*\?\s*)?["']([a-z0-9_]+)["'](?:\s*:\s*["']([a-z0-9_]+)["'])?|["'](net_[a-z_]+)["']/g)) {
         for (const k of m.slice(1)) if (k && !k.endsWith('_')) keys.add(k);
       }

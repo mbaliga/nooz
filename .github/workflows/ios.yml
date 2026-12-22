@@ -1,31 +1,24 @@
 name: iOS
 
-# Builds the iOS shell (apple/) on GitHub-hosted runners. Nothing here is signed:
-# `CODE_SIGNING_ALLOWED=NO`, no certificates, no profiles, no secrets. A tag or manual run
-# attaches the UNSIGNED simulator-app zip and xcarchive zip to a DRAFT release (never to
-# Actions artifact storage, whose quota this repo has hit before; CLAUDE-era note in STATE).
-#
-# EVIDENCE: CI-LANE-WRITTEN. The Linux job's commands were run locally; the macOS job has
-# never run. Signing/TestFlight is NOT in this file by design: see apple/README.md.
+# Tests the engine on macOS, builds the iPhone and iPad app, uses it on a
+# simulator, and archives it for a device. Nothing here is signed, uploaded to a
+# store or made into a release: signing waits for the owner's Apple account.
 
 on:
   push:
     branches: [ "main" ]
-    tags: [ "v*" ]
     paths:
       - 'apple/**'
-      - 'web/**'
+      - 'native/src/**'
+      - 'native/i18n/**'
       - '.github/workflows/ios.yml'
   pull_request:
     paths:
       - 'apple/**'
-      - 'web/**'
+      - 'native/src/**'
+      - 'native/i18n/**'
       - '.github/workflows/ios.yml'
   workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Draft release tag to attach the UNSIGNED iOS artifacts to (empty = build only)'
-        required: false
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -35,94 +28,59 @@ permissions:
   contents: read
 
 jobs:
-  # Cheap lane: no Mac needed. Proves the shared logic of the shell on Linux.
-  shell-logic-linux:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
-        with:
-          node-version: '20'
-      - name: Install web dependencies
-        run: npm ci
-        working-directory: web
-      - name: Shim parity and host-guard vectors (node)
-        run: node --test apple/tests/*.test.mjs
-      - name: Staging script produces the bundle layout
-        run: bash apple/scripts/stage-web.sh
-      - name: NoozCore Swift tests (Linux toolchain)
-        # The Swift image runs on the hosted Linux runner; NoozCore is Foundation-only.
-        run: |
-          docker run --rm -v "$PWD/apple/NoozCore:/pkg" -w /pkg swift:6.0.3-noble swift test
-
-  # The Mac lane: NoozCore tests on macOS, then the real app for the simulator, then an
-  # unsigned device archive. Private repos bill macOS minutes at 10x; this repo is public.
-  ios-build:
-    needs: shell-logic-linux
+  app:
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
         with:
-          node-version: '20'
-      - name: Install web dependencies
-        run: npm ci
-        working-directory: web
-      - name: Stage the web reader into the bundle
-        run: bash apple/scripts/stage-web.sh
-      - name: NoozCore tests on macOS
-        run: swift test
-        working-directory: apple/NoozCore
-      - name: Install XcodeGen
-        run: brew install xcodegen
+          node-version: '22'
+      - name: Bring the core and the fonts
+        run: bash apple/scripts/stage.sh
+      - name: The engine, on macOS (JavaScriptCore, SQLite)
+        run: swift test --package-path apple/NoozKit
       - name: Generate the Xcode project
-        run: xcodegen generate
-        working-directory: apple
-      - name: Show toolchain
-        run: xcodebuild -version && xcrun simctl list devices available | head -20
-      - name: Build for the iPhone simulator (unsigned)
+        run: |
+          brew install xcodegen
+          cd apple && xcodegen generate
+      - name: Build the app and its interface tests
         run: |
           set -o pipefail
+          xcodebuild -version
           mkdir -p apple/build
-          xcodebuild build \
-            -project apple/Nooz.xcodeproj -scheme Nooz \
-            -configuration Debug -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath apple/build/dd \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
-            | tee apple/build/xcodebuild-sim.log | tail -40
-      - name: Launch smoke test on a simulator
-        # Boots a simulator, installs and launches the app, waits, and checks it did not crash.
-        # It proves the app starts; it does not prove the reader renders (screenshot is kept
-        # in the log step below for the owner to look at).
-        run: bash apple/scripts/simulator-smoke.sh apple/build/dd/Build/Products/Debug-iphonesimulator/Nooz.app
-      - name: Unsigned device archive
+          xcodebuild build-for-testing -project apple/Nooz.xcodeproj -scheme Nooz \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath apple/build/dd \
+            CODE_SIGNING_ALLOWED=NO | tee apple/build/build.log | grep -E "error:|warning: .*Nooz|BUILD|TEST" || { tail -60 apple/build/build.log; exit 1; }
+      - name: Use the app on an iPhone and an iPad simulator
         run: |
           set -o pipefail
-          xcodebuild archive \
-            -project apple/Nooz.xcodeproj -scheme Nooz \
-            -configuration Release -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            -archivePath apple/build/Nooz.xcarchive \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            | tee apple/build/xcodebuild-archive.log | tail -40
-      - name: Check the privacy manifest shipped and the bundle id
-        run: bash apple/scripts/verify-archive.sh apple/build/Nooz.xcarchive
-      - name: Zip unsigned products
+          mkdir -p /tmp/shots
+          for kind in iPhone iPad; do
+            id="$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          for runtime, devices in json.load(sys.stdin)['devices'].items():
+              if 'iOS' in runtime:
+                  for d in devices:
+                      if d['name'].startswith('$kind'):
+                          print(d['udid']); sys.exit()")"
+            echo "$kind $id"
+            mkdir -p "/tmp/shots/$kind"
+            TEST_RUNNER_SHOTS="/tmp/shots/$kind" xcodebuild test-without-building -project apple/Nooz.xcodeproj -scheme Nooz \
+              -destination "id=$id" -derivedDataPath apple/build/dd CODE_SIGNING_ALLOWED=NO | tee "apple/build/test-$kind.log" | grep -E "error:|Test Case|TEST|failed" || { tail -80 "apple/build/test-$kind.log"; exit 1; }
+          done
+      - name: Pictures of the screens, as text, to look at from the log
+        if: always()
         run: |
-          cd apple/build
-          ditto -c -k --sequesterRsrc --keepParent dd/Build/Products/Debug-iphonesimulator/Nooz.app Nooz-simulator.app.zip
-          ditto -c -k --sequesterRsrc --keepParent Nooz.xcarchive Nooz-unsigned.xcarchive.zip
-          shasum -a 256 *.zip > SHA256SUMS
-      - name: Attach to a draft release (tags and manual runs only)
-        if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.tag != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.inputs.tag || github.ref_name }}
-        # Needs contents: write, granted on this step's job only via the permissions block below.
+          for f in /tmp/shots/*/*.png; do
+            [ -f "$f" ] || continue
+            sips -s format jpeg -s formatOptions 60 -Z 900 "$f" --out /tmp/shot.jpg > /dev/null
+            echo "SHOT $(basename "$(dirname "$f")")-$(basename "$f" .png).jpg"; base64 -i /tmp/shot.jpg -b 1000; echo "END"
+          done
+      - name: Archive for a device, unsigned
         run: |
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --title "$TAG (unsigned iOS build)" --notes "UNSIGNED iOS artifacts. Not installable on a device; see apple/README.md."
-          gh release upload "$TAG" apple/build/*.zip apple/build/SHA256SUMS --clobber
-    permissions:
-      contents: write
+          set -o pipefail
+          xcodebuild archive -project apple/Nooz.xcodeproj -scheme Nooz -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath apple/build/Nooz.xcarchive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tee apple/build/archive.log | tail -5
+          bash apple/scripts/verify-archive.sh apple/build/Nooz.xcarchive

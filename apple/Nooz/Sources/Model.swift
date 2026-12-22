@@ -1,0 +1,262 @@
+import NoozKit
+import SwiftUI
+import UIKit
+
+/// What the screens show, and what they can ask for. The rules are in the engine.
+@MainActor
+final class Model: ObservableObject {
+    @Published private(set) var ready = false
+    @Published private(set) var failure: String?
+
+    @Published private(set) var stories: [Story] = []
+    @Published private(set) var saved: [Story] = []
+    @Published private(set) var sources: [Source] = []
+    @Published private(set) var starters: [Source] = []
+    @Published private(set) var today: [Flow] = []
+    @Published private(set) var topics: [String] = []
+    @Published private(set) var held = 0
+
+    @Published var query = "" { didSet { if query != oldValue { reload() } } }
+    @Published var topic = "" { didSet { if topic != oldValue { reload() } } }
+    @Published var unreadOnly = false { didSet { if unreadOnly != oldValue { reload() } } }
+
+    @Published private(set) var refreshing = false
+    @Published private(set) var landed = 0
+    @Published private(set) var total = 0
+    @Published private(set) var lastResult: FetchResult?
+    /// A line that says what just happened.
+    @Published var notice: String?
+
+    @Published private(set) var theme = "system"
+    @Published private(set) var font = "grotesk"
+    @Published private(set) var textScale = 1.0
+    @Published private(set) var images = true
+    @Published private(set) var offline = false
+    @Published private(set) var keepOffline = 0
+    @Published private(set) var language = ""
+    @Published private(set) var languages: [Language] = []
+    @Published private(set) var rightToLeft = false
+    private var words: [String: String] = [:]
+    private var engine: Engine?
+    private var generation = 0
+
+    func start() async {
+        guard engine == nil else { return }
+        do {
+            let folder = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+            var engine = try Engine(path: folder.appendingPathComponent("nooz.sqlite").path)
+            #if DEBUG
+            // The interface tests bring their own news, so that they do not depend on anyone's site.
+            if ProcessInfo.processInfo.arguments.contains("-fixtures") { engine = try Engine(path: ":memory:", network: Fixtures()) }
+            #endif
+            self.engine = engine
+            theme = try await engine.call("setting", "theme", "system")
+            font = try await engine.call("setting", "font", "grotesk")
+            textScale = try await engine.call("setting", "textScale", 1.0)
+            images = try await engine.call("setting", "images", true)
+            offline = try await engine.call("setting", "offline", false)
+            keepOffline = try await engine.call("setting", "keepOffline", 0)
+            language = try await engine.call("setting", "language", "")
+            languages = try await engine.call("locales")
+            starters = try await engine.call("starters")
+            try await loadWords()
+            await load()
+            ready = true
+            await refreshIfStale()
+        } catch {
+            failure = "Nooz could not open its own data: \(error)"
+        }
+    }
+
+    // MARK: words
+
+    private func loadWords() async throws {
+        guard let engine else { return }
+        let tag: String = language.isEmpty ? try await engine.call("match", Locale.preferredLanguages.first ?? "en") : language
+        words = try await engine.call("words", tag)
+        rightToLeft = languages.contains { $0.tag == tag && $0.dir == "rtl" }
+    }
+
+    func tr(_ key: String, _ arguments: CVarArg...) -> String {
+        var text = words[key] ?? key
+        for (i, argument) in arguments.enumerated() {
+            for kind in ["s", "d"] { text = text.replacingOccurrences(of: "%\(i + 1)$\(kind)", with: "\(argument)") }
+        }
+        return text.replacingOccurrences(of: "%%", with: "%")
+    }
+    func topicName(_ key: String) -> String { tr("topic_" + key) }
+    func regionName(_ key: String) -> String { tr("region_" + key.replacingOccurrences(of: "-", with: "_")) }
+
+    // MARK: stories
+
+    private func reload() { Task { await load() } }
+
+    func load() async {
+        guard let engine else { return }
+        generation += 1
+        let mine = generation
+        do {
+            var options: [String: Any] = ["query": query, "topic": topic, "unread": unreadOnly]
+            if topic.isEmpty { options["topic"] = nil }
+            let found: [Story] = try await engine.call("stories", options)
+            let kept: [Story] = try await engine.call("saved")
+            let feeds: [Source] = try await engine.call("sources")
+            let day: [Flow] = try await engine.call("flow", 1)
+            let all: [Flow] = try await engine.call("flow", 61)
+            let order: [String] = try await engine.call("topics")
+            let count: Int = try await engine.call("count")
+            // Typing asks faster than the answers come; only the last one counts.
+            guard mine == generation else { return }
+            stories = found
+            saved = kept
+            sources = feeds
+            today = day
+            let present = Set(all.map(\.topic))
+            topics = order.filter(present.contains)
+            held = count
+        } catch {
+            notice = "\(error)"
+        }
+    }
+
+    func clearFilter() { query = ""; topic = ""; unreadOnly = false }
+
+    func refreshIfStale() async {
+        guard let engine, ready else { return }
+        let last: Double = (try? await engine.call("setting", "lastRefresh", 0)) ?? 0
+        if Date().timeIntervalSince1970 * 1000 - last > 3_600_000 { await refresh() }
+    }
+
+    func refresh() async {
+        guard let engine, !refreshing, !offline, !sources.isEmpty else { return }
+        refreshing = true
+        landed = 0
+        total = sources.count
+        do {
+            let result: FetchResult = try await engine.errand("refresh", progress: { p in
+                Task { @MainActor in self.landed = p.landed; self.total = p.total }
+            })
+            lastResult = result
+            if result.failed < result.tried { try await engine.tell("set", "lastRefresh", Date().timeIntervalSince1970 * 1000) }
+        } catch {
+            notice = "\(error)"
+        }
+        refreshing = false
+        await load()
+        await keepText()
+    }
+
+    private func keepText() async {
+        guard let engine, keepOffline > 0, !offline else { return }
+        let _: Int? = try? await engine.errand("keepForOffline", [keepOffline])
+    }
+
+    func text(of story: Story) async -> [String] {
+        guard let engine else { return [] }
+        return (try? await engine.errand("article", [story.asArgument])) ?? []
+    }
+    func minutes(_ paragraphs: [String]) async -> Int {
+        guard let engine else { return 1 }
+        return (try? await engine.call("minutes", paragraphs)) ?? 1
+    }
+    func markRead(_ story: Story) async {
+        try? await engine?.tell("markRead", story.id)
+        // Marked where it stands: under "Unread" the row would otherwise go while its story is open.
+        for i in stories.indices where stories[i].id == story.id { stories[i].read = true }
+        if let engine, let day: [Flow] = try? await engine.call("flow", 1) { today = day }
+    }
+    func isSaved(_ story: Story) -> Bool { saved.contains { $0.id == story.id } }
+    func toggleSaved(_ story: Story) async {
+        try? await engine?.tell("setSaved", story.id, !isSaved(story))
+        await load()
+    }
+    func flow(days: Int) async -> [Flow] {
+        guard let engine else { return [] }
+        return (try? await engine.call("flow", days)) ?? []
+    }
+
+    // MARK: sources
+
+    func has(_ source: Source) -> Bool { sources.contains { $0.id == source.id } }
+    func toggle(_ source: Source) async {
+        if has(source) { try? await engine?.tell("removeSource", source.id) } else { await add([source]) }
+        await load()
+    }
+    func add(_ list: [Source]) async {
+        try? await engine?.tell("addSources", list.map(\.asArgument))
+        await load()
+    }
+    func quickSetup() async {
+        await add(starters.filter { $0.quick == true })
+        await refresh()
+    }
+    func add(address: String) async -> AddResult? {
+        guard let engine, !offline else { return nil }
+        let result: AddResult? = try? await engine.errand("addByUrl", [address])
+        await load()
+        return result
+    }
+    func importOpml(_ url: URL) async {
+        let open = url.startAccessingSecurityScopedResource()
+        defer { if open { url.stopAccessingSecurityScopedResource() } }
+        var many = 0
+        if let engine, let text = try? String(contentsOf: url, encoding: .utf8) { many = (try? await engine.call("importOpml", text)) ?? 0 }
+        notice = many > 0 ? tr("edit_import_done", many) : tr("edit_import_failed")
+        await load()
+        if many > 0 { await refresh() }
+    }
+    func exportOpml() async -> String {
+        guard let engine else { return "" }
+        return (try? await engine.call("exportOpml")) ?? ""
+    }
+
+    // MARK: settings
+
+    func set(theme value: String) { theme = value; put("theme", value) }
+    func set(font value: String) { font = value; put("font", value) }
+    func set(textScale value: Double) { textScale = value; put("textScale", value) }
+    func set(images value: Bool) { images = value; put("images", value) }
+    func set(offline value: Bool) {
+        offline = value
+        put("offline", value)
+        if !value { Task { await refreshIfStale() } }
+    }
+    func set(keepOffline value: Int) { keepOffline = value; put("keepOffline", value); Task { await keepText() } }
+    func set(language value: String) {
+        language = value
+        put("language", value)
+        Task { try? await loadWords(); objectWillChange.send() }
+    }
+    private func put(_ key: String, _ value: Any) { Task { try? await engine?.tell("set", key, value) } }
+
+    // MARK: looks
+
+    func shows(_ picture: String) -> Bool { !picture.isEmpty && images && !offline }
+
+    /// The article's face, growing with the reader's own text size as well as Nooz's.
+    func readingFont(_ size: Double) -> Font { .custom(["serif": "PTSerif-Regular", "print": "HylePrintRegular"][font] ?? "HyleGroteskClassicRegular", size: size * textScale, relativeTo: .body) }
+    var field: Color {
+        switch theme {
+        case "white": return Color(rgb: 0xFFFFFF)
+        case "dark": return Color(rgb: 0x121212)
+        case "paper": return Color(rgb: 0xF7F6F3)
+        default: return Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(rgb: 0x121212) : UIColor(rgb: 0xF7F6F3) })
+        }
+    }
+    static func color(_ topic: String) -> Color {
+        // The Android app's TopicPalette, chosen to stay apart for colour-blind readers.
+        let colors: [String: UInt32] = ["politics": 0xDDCC77, "conflict": 0x882255, "business": 0x88CCEE, "tech": 0x332288, "science": 0x44AA99,
+                                        "climate": 0x999933, "health": 0xCC6677, "culture": 0xAA4499, "sport": 0x117733]
+        return Color(rgb: colors[topic] ?? 0xD9D9D9)
+    }
+}
+
+extension UIColor {
+    convenience init(rgb: UInt32) {
+        self.init(red: CGFloat(rgb >> 16 & 0xFF) / 255, green: CGFloat(rgb >> 8 & 0xFF) / 255, blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
+    }
+}
+extension Color { init(rgb: UInt32) { self.init(UIColor(rgb: rgb)) } }
+extension Font {
+    static func hyle(_ size: Double, bold: Bool = false, relativeTo style: Font.TextStyle = .body) -> Font { .custom(bold ? "HyleGroteskClassicBold" : "HyleGroteskClassicRegular", size: size, relativeTo: style) }
+}

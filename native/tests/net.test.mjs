@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { parseDate } from '../src/dates.mjs';
 import { checkTarget, isInternalHost, resolveUrl } from '../src/net.mjs';
@@ -18,12 +17,9 @@ test('what is not a web address is refused', () => {
   }
 });
 
-test('internal addresses, against the vectors the iOS and web guards use', () => {
-  const vectors = JSON.parse(readFileSync(new URL('../../apple/shared/host-guard-vectors.json', import.meta.url)));
-  assert.ok(vectors.cases.length > 5);
-  for (const { host, blocked } of vectors.cases) assert.equal(isInternalHost(host.includes(':') && !host.startsWith('[') ? `[${host}]` : host), blocked, host);
-  // Not by prefix alone: those guards also refuse football clubs.
-  for (const ok of ['fcbarcelona.com', 'fdic.gov', '8.8.8.8', 'example.com', '172.32.0.1', '[2606:4700::1111]']) assert.equal(isInternalHost(ok), false, ok);
+test('private ranges beyond the shared vectors, and names that only look like them', () => {
+  for (const ok of ['fcbarcelona.com', '8.8.8.8', '172.32.0.1', '[2606:4700::1111]']) assert.equal(isInternalHost(ok), false, ok);
+  for (const no of ['router.local', '[::ffff:10.0.0.1]', '100.64.0.1']) assert.equal(isInternalHost(no), true, no);
 });
 
 test('relative links resolve as a browser would', () => {

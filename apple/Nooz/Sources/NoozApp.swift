@@ -2,11 +2,26 @@ import SwiftUI
 
 @main
 struct NoozApp: App {
+    @StateObject private var model = Model()
+    @Environment(\.scenePhase) private var phase
+
     var body: some Scene {
         WindowGroup {
-            ReaderWebView()
-                .ignoresSafeArea()
-                .background(Color(red: 0.078, green: 0.078, blue: 0.078)) // #141414, the web theme-color
+            Group {
+                if let failure = model.failure {
+                    Text(failure).padding()
+                } else if model.ready {
+                    MainView()
+                } else {
+                    ProgressView()
+                }
+            }
+            .environmentObject(model)
+            .environment(\.layoutDirection, model.rightToLeft ? .rightToLeft : .leftToRight)
+            .preferredColorScheme(model.theme == "dark" ? .dark : model.theme == "system" ? nil : .light)
+            .tint(.primary)
+            .task { await model.start() }
+            .onChange(of: phase) { if $0 == .active { Task { await model.refreshIfStale() } } }
         }
     }
 }
