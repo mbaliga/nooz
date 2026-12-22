@@ -410,7 +410,7 @@ The Apple column is now split: iPhone and iPad are judged apart. Where an app po
 
 ### Owner answers that apply here
 
-- **TestFlight (PT:D-AD, approved 2026-10-14):** "Approve PROPOSED-1 as drafted". Directive I-1 now carries an exception for crash reports that Apple collects on TestFlight and the App Store. The app does not transmit those reports and adds no crash-reporting or analytics SDK of its own, and its README, store listing and about/privacy page must name the exception. This supersedes any statement in the earlier section that TestFlight is not used until the exception is approved. Any repo-local no-telemetry rule here is a restatement that PT:D-AD does not amend; recording the exception there is for the owner.
+- **TestFlight (PT:D-BD, approved 2026-10-14):** "Approve PROPOSED-1 as drafted". Directive I-1 now carries an exception for crash reports that Apple collects on TestFlight and the App Store. The app does not transmit those reports and adds no crash-reporting or analytics SDK of its own, and its README, store listing and about/privacy page must name the exception. This supersedes any statement in the earlier section that TestFlight is not used until the exception is approved. Any repo-local no-telemetry rule here is a restatement that PT:D-BD does not amend; recording the exception there is for the owner.
 - **Mac mini timing (OQ-31, 2026-10-14):** "Use hosted macOS runners on public repos first, buy later". This repo is public, so hosted macOS runners are free for it; simulator builds, unit tests and unsigned archives are possible there when this repo's own sequencing allows. Its iPad work is sequenced after its 3-week Linux conversion and the Clavis recipe. The Mac mini stays chosen and not bought. Signing and a TestFlight upload need the Apple Developer Program, which the owner has not yet joined (owner action).
 - **Apple ids and signing:** Apple bundle ids use `com.asoc.<appname>` (OQ-25, in part; a NAMES.md row first, R11). Signing material is to live in GitHub environment secrets behind a required-approval gate (OQ-3, Apple half). The owner will enrol in the Apple Developer Program ("Not yet, I'll enrol"); until then every Apple build is a simulator or unsigned hosted build.
 - **Apple devices:** the owner has an iPad Pro M4, an Apple Pencil and an iPhone 12 mini; the Mac mini is not yet bought, and nothing is device-verified.
@@ -418,3 +418,46 @@ The Apple column is now split: iPhone and iPad are judged apart. Where an app po
 - **Skin contract (OQ-39, 2026-10-14):** proposed conformance level for this app: Level 1, cost class A (two surfaces: Kotlin tokens and web variables). The owner chose Tier 1 (palette) everywhere first and every app declaring its own level; the assistant chose JSON, not XML, after the owner asked for a check; the draft spec is Personal-Tracker `porting/skin-contract/SPEC-DRAFT.md`. This is a proposal, not decided for this app.
 
 When the owner confirms or changes the line, this repo's original cells above stay as the engineering detail; only the verdicts and re-costs in program section 5A.12 change.
+
+## Status update 2026-11-17: iOS (companion shell, not the native port)
+
+Owner request of 2026-11-17 overrides the proposed no-port line: iOS builds on GitHub Actions, bundle
+id `com.asoc.nooz`. Built in `apple/` (see `apple/README.md`): the web reader packaged in a
+WKWebView with native feed fetching, an in-page Readability shim, a Foundation-only `NoozCore`
+Swift package, and `.github/workflows/ios.yml`. **This is a companion shell, not I1 to I5**: the
+Compose Multiplatform route is untouched and remains PLAN. Evidence: NoozCore 9 tests and shim
+parity 7 tests BUILT-HERE; app target CODE-ONLY; workflow CI-LANE-WRITTEN; device behaviour
+NEEDS-DEVICE-VALIDATION (`apple/OWNER_VERIFY.md`). Owner follow-ups: NAMES.md row (R11), Apple
+Developer enrolment, signing environment, App Review risk of a web wrapper.
+
+## Status update 2026-11-17: Ubuntu Touch (thin-client shell, not U1 to U4)
+
+Owner request of 2026-11-17 overrides the proposed line: Ubuntu Touch builds on GitHub Actions.
+Built in `ubuntu-touch/` (see its README): the web reader bundled in a click and hosted by a QML +
+QtWebEngine shell, with native fetching over a console-line bridge in place of `/api/feed` and
+`/api/article` (the plan's own "QML WebView shell with a native fetch bridge" alternative; it
+answers NQ-1 with **native fetch, no proxy**, still the owner's to confirm). **A thin client, never a
+port of the Android app (R12); U1 to U4 (QML over a JVM core) are untouched and remain PLAN.**
+Evidence: 22 node tests (bridge, shims, page chain, SSRF vectors) BUILT-HERE; `qmllint` BUILT-HERE;
+the shell booted the reader and round-tripped the bridge under real QtWebEngine 5.15 + Xvfb
+BUILT-HERE (x86_64 desktop, not a phone); a real unsigned `.click` built with Ubuntu's `click build`
+BUILT-HERE; `ubuntu-touch.yml` CI-LANE-WRITTEN; Clickable-in-Docker and click-review never run;
+everything on a phone NEEDS-DEVICE-VALIDATION (`ubuntu-touch/OWNER_VERIFY.md`). Not written:
+OPML/clipping file exchange (Content Hub), 24.04 framework and canary lane. Owner follow-ups:
+NAMES.md row for the click name (R11; `nooz.asoc` is provisional in `ubuntu-touch/config/identity.env`),
+maintainer field, an OnePlus 6 session, OQ-12 before any OpenStore listing.
+
+## Status update 2026-11-17: Linux desktop (thin-client shell, not L1 to L7)
+
+Owner request of 2026-11-17 overrides the proposed line: Linux builds on GitHub Actions.
+Built in `linux-shell/` (see its README): the same QML + QtWebEngine shell as the Ubuntu Touch
+click, in a desktop window, packaged as an unsigned arch-independent tarball with a per-user
+installer, native fetch and no proxy (D-LX-2). **A thin client, never a port of the Android app
+(R12); L1 to L7 (Compose Desktop over a converted `:core:model`/`:core:data`) are untouched and
+remain PLAN**; `desktop/` is still the L0 skeleton, `packaging/linux/` its scaffold. Evidence:
+launcher/installer test, identifier lint, `qmllint` and a headless Xvfb smoke of the extracted
+tarball under real QtWebEngine 5.15 BUILT-HERE; `./gradlew -p desktop jvmTest` BUILD SUCCESSFUL
+BUILT-HERE; `linux-shell.yml` CI-LANE-WRITTEN (never run); everything on a real desktop
+NEEDS-DEVICE-VALIDATION (`linux-shell/OWNER_VERIFY.md`). Not done: `.desktop` entry and app id
+(R11: NAMES.md row first), deb/rpm/Flatpak/Snap (OQ-12), OPML import dialog, native Wayland.
+Risk: distributions are retiring Qt 5 WebEngine, which is why L1 to L7 stay the destination.

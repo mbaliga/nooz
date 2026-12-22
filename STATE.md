@@ -2557,6 +2557,99 @@ respect as the CI-caught log above.
   answers. CI fails if a library adds a permission, or if the listing outgrows Play's
   limits.
   **Not verified:** anything on a device; see `DEVICE_CHECKS.md`.
+- **D70 — iOS companion shell + CI lane (2026-11-17).** Owner request: macOS, iOS,
+  Windows and Ubuntu Touch builds happen on GitHub Actions; Apple bundle ids are
+  `com.asoc.<appname>` (`com.asoc.nooz`, in `apple/Config/Identity.xcconfig` only; the
+  NAMES.md row is an owner follow-up outside this repo). Built `apple/`: a SwiftUI +
+  `WKWebView` host for the **web reader**, native `URLSession` replacing `/api/feed`, an
+  in-page Readability shim replacing `/api/article`, `NoozCore` (Foundation-only Swift
+  package), XcodeGen spec, privacy manifest, 1024px icon derived from the one master, and
+  `.github/workflows/ios.yml` (SHA-pinned; Linux logic lane + macOS simulator/archive lane,
+  unsigned, release assets only on tags to a draft).
+  **Honest scope: a companion shell, NOT a port of the Android app.** The plan's native
+  route (CMP iOS, I1 to I5) is not started. Evidence: BUILT-HERE `node --test
+  apple/tests/*.test.mjs` 7/7 (shim output equals `web/api/article.js` output on 3 pages;
+  host-guard vectors agree with both server guards) and `swift test` in `apple/NoozCore`
+  on Linux (Swift 6.0.3), 9/9; web `npm test` 46/46. CODE-ONLY: the SwiftUI/WebKit app
+  target. CI-LANE-WRITTEN: `ios.yml`. NEEDS-DEVICE-VALIDATION: everything in
+  `apple/OWNER_VERIFY.md`. Decisions D-iOS-1..4 in `apple/README.md` (no ATS exceptions,
+  no background fetch, shell before native, bundle id). While merging the porting branch the
+  iOS-PWA test was repointed at D67's content-hashed apple-touch-icon and the plan's
+  duplicate `icon-180.png` dropped (the plan entry is D65; these three entries were
+  D63 to D65 on the porting branch and are D70 to D72 here, as `main` had used those ids).
+- **D71 — Ubuntu Touch thin-client shell + CI lane (2026-11-17).** Owner request: Ubuntu
+  Touch builds happen on GitHub Actions. Built `ubuntu-touch/`: QML + QtWebEngine host for the
+  web reader (bundled to one classic script because Chromium blocks module scripts on `file:`),
+  native feed/article fetching over a console-line bridge (`qml/js/HostBridge.js`, pure and
+  node-tested; `shim/ut-shim.js` page side, reusing `apple/.../ios-shim.js` for Readability),
+  click packaging (CMake + `clickable.yaml`, AppArmor `networking`+`webview` only), a policy
+  lint, a headless Xvfb smoke, and `.github/workflows/ubuntu-touch.yml` (SHA-pinned; job `click`
+  plus advisory Clickable/click-review job; draft-release attach on tags only).
+  **Honest scope: a thin client, NOT a port of the Android app** (plan R12); U1 to U4 untouched.
+  Evidence: BUILT-HERE `node --test ubuntu-touch/tests/*.test.mjs apple/tests/*.test.mjs` 22/22,
+  web `npm test` 46/46, `qmllint` clean, `tests/smoke.sh` PASS (real QtWebEngine 5.15 under Xvfb,
+  x86_64 desktop), an unsigned `nooz.asoc_0.5.0_all.click` built by `click build`.
+  CI-LANE-WRITTEN: `ubuntu-touch.yml`. CODE-ONLY: nothing compiled for a device (QML is
+  interpreted; the device's Qt 5.12 vs the 5.15 used here is a difference). Gaps in
+  `ubuntu-touch/README.md`: OPML/clipping file exchange, 24.04, UT gestures. Decisions
+  D-UT-1..7 there (https only, `QTWEBENGINE_DISABLE_SANDBOX=1` unverified trade-off, provisional
+  click name `nooz.asoc` in `config/identity.env`: NAMES.md row and maintainer are owner
+  follow-ups). Device checklist: `ubuntu-touch/OWNER_VERIFY.md`.
+- **D72 — Linux desktop thin client + CI lane (2026-11-17).** Owner request: builds on GitHub
+  Actions, Linux included. Built `linux-shell/`: a resizable `Desktop.qml` window around the
+  Ubuntu Touch shell (`ubuntu-touch/qml/Main.qml`, shipped unmodified: one shell source), a
+  `bin/nooz` launcher over the system Qt 5 `qmlscene`, a per-user installer, an arch-independent
+  `nooz-linux-thin-client-UNSIGNED-not-for-release.tar.gz`, and `.github/workflows/linux-shell.yml`
+  (SHA-pinned; ubuntu-22.04 and 24.04 matrix; draft-release attach on tags only). It also saves
+  the reader's `blob:`/`data:` exports (OPML, clipping) to `~/Downloads` and refuses other
+  downloads. **Honest scope: a thin client, NOT the plan's Compose Desktop port** (L1 to L7, KMP
+  conversion, untouched; `desktop/` is still the L0 skeleton). Evidence: BUILT-HERE
+  `linux-shell/tests/launcher.test.sh` PASS, `linux-shell/scripts/check.sh` (bash -n, qmllint,
+  identifier lint; shellcheck not installed here), `linux-shell/tests/smoke.sh` PASS (extracted
+  tarball booted under real QtWebEngine 5.15 + Xvfb: reader rendered at 1100 px, both shims,
+  bridge refused an internal address, a `blob:` download saved, data dir `~/.local/share/nooz`),
+  node tests 22/22, web `npm test` 46/46, `./gradlew -p desktop jvmTest` BUILD SUCCESSFUL (first
+  attempt hit a Maven Central 429, rerun passed). CI-LANE-WRITTEN: `linux-shell.yml`; the
+  existing `desktop-linux.yml` actions were also SHA-pinned (not re-run). NEEDS-DEVICE-VALIDATION:
+  everything on a real desktop (`linux-shell/OWNER_VERIFY.md`). Not done: `.desktop` entry/icon
+  and app id (R11, NAMES.md row is an owner follow-up), deb/rpm/Flatpak/Snap (OQ-12), OPML import
+  dialog (needs `qml-module-qtquick-dialogs`, absent here, untested), native Wayland, and the
+  durability risk that distributions are dropping Qt 5 WebEngine. Decisions D-LX-1..6 in
+  `linux-shell/README.md`.
+
+## Spike K1: Room-KMP + FTS4 on a desktop JVM (CONTAINER-BUILD-ONLY, linux-x64 JVM)
+Throwaway, in `desktop/spikes/room-fts/` (standalone build; not in the root build, not
+run by `desktop-linux.yml`). Room 2.7.1, `sqlite-bundled` 2.5.1 `BundledSQLiteDriver`,
+Kotlin 2.1.20 (the OQ-17 pin). It compiles the app's real `Entities.kt` and DAOs by
+directory; only `RiverDatabase` is a spike copy. Not run on Android, a device or any
+other OS.
+
+**Verdict: Room-KMP works for this store. `@Fts4(tokenizer = unicode61)` is accepted
+unchanged and no desktop-only store behind the DAO interfaces is needed.**
+Real output of `cd desktop/spikes/room-fts && ../../../gradlew test --stacktrace`
+(BUILD SUCCESSFUL, 5 of 5 tests passed):
+- `migratingFromV3KeepsTheReadersOwnData` PASSED: v3 rows survive `MIGRATION_3_4`,
+  `runMigrationsAndValidate` against the checked-in `4.json` accepts the result.
+- `ftsIndexFindsBothLatinAndIndicScriptsByPrefix` PASSED (Latin, Telugu, Devanagari
+  prefix hits, multi-term AND by whitespace), with one divergence below.
+- `reindexingAnArticleDoesNotDuplicateIt` PASSED.
+- `exportedSchemaHasTheSameIdentityHashAsTheCheckedInV4` PASSED:
+  `identityHash app=dc7c8e3bd7b27e49edc44d114204e312 kmp=dc7c8e3bd7b27e49edc44d114204e312`.
+  The KMP-exported JSON omits only empty defaults (`foreignKeys`, `views`, empty
+  `indices`, `notNull:false`).
+- `bundledSqliteReportsItsFtsBuild` PASSED: SQLite 3.46.0, `ENABLE_FTS3_PARENTHESIS=1`.
+
+**Findings for a real conversion**
+1. Divergence: the Android test asserts `"dozen* AND lawsuit*"` finds nothing (literal
+   `AND`). Bundled SQLite has enhanced FTS query syntax, so uppercase `AND` is an
+   operator and the query matches. The app is unaffected in practice
+   (`ArticleSearch.toMatchQuery` lowercases tokens and drops "and"/"or"), but a port
+   must not copy that assertion verbatim and should pin the syntax it relies on.
+2. `Migration.migrate(SQLiteConnection)` replaces `SupportSQLiteDatabase`; the DDL string
+   is unchanged. `@ConstructedBy` plus an `expect object` constructor is required.
+3. The bundled driver's package is `androidx.sqlite.driver.bundled`.
+4. Not tested: Android runtime with the bundled driver, a file-backed database across
+   restarts, concurrent access, or the other platforms' natives.
 
 ## Schema versions
 - Data model: **v2**, materialized in Room (`SourceEntity`, `ItemEntity`,
