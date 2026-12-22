@@ -22,9 +22,10 @@ done
 cp linux/Main.qml build/linux/
 cp ../web/icons/icon-512.*.png build/icon.png
 
-set -a; . <(grep -v '^#' ubuntu-touch/identity.env | sed -E "s/^([A-Z_]+)=(.*)$/\1='\2'/"); set +a
+identity() { sed -n "s/^$1=//p" ubuntu-touch/identity.env; }
 for f in Main.qml manifest.json.in; do
-  sed -e "s/@CLICK_NAME@/$CLICK_NAME/" -e "s/@CLICK_FRAMEWORK@/$CLICK_FRAMEWORK/" -e "s/@CLICK_MAINTAINER@/$CLICK_MAINTAINER/" -e "s/@VERSION@/$version/" "ubuntu-touch/$f" > "build/click/${f%.in}"
+  sed -e "s/@CLICK_NAME@/$(identity CLICK_NAME)/" -e "s/@CLICK_FRAMEWORK@/$(identity CLICK_FRAMEWORK)/" -e "s/@CLICK_MAINTAINER@/$(identity CLICK_MAINTAINER)/" \
+    -e "s/@VERSION@/$version/" "ubuntu-touch/$f" > "build/click/${f%.in}"
 done
 cp ubuntu-touch/ContentHub.qml ubuntu-touch/nooz.apparmor ubuntu-touch/nooz.desktop build/click/
 cp ../web/icons/icon-512.*.png build/click/icon.png
