@@ -203,17 +203,20 @@ struct FlowBar: View {
 struct StoryRow: View {
     @EnvironmentObject private var model: Model
     let story: Story
+    // The system's colours by name: `.primary` turns white in a chosen row, for a dark highlight that this list does not use.
+    private let ink = Color(UIColor.label)
+    private let dim = Color(UIColor.secondaryLabel)
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {
-                    Circle().fill(Model.color(story.topic)).overlay(Circle().stroke(.secondary, lineWidth: 0.5)).frame(width: 9, height: 9).accessibilityHidden(true)
+                    Circle().fill(Model.color(story.topic)).overlay(Circle().stroke(dim, lineWidth: 0.5)).frame(width: 9, height: 9).accessibilityHidden(true)
                     Text("\(story.sourceTitle) · \(story.date.formatted(.relative(presentation: .numeric, unitsStyle: .narrow))) · \(model.topicName(story.topic))").lineLimit(1)
                     if model.isSaved(story) { Image(systemName: "bookmark.fill").accessibilityLabel(model.tr("saved_title")) }
                 }
-                .font(.hyle(12, relativeTo: .caption)).foregroundStyle(.secondary)
-                Text(story.title).font(.hyle(18, bold: !story.read, relativeTo: .headline)).foregroundStyle(story.read ? .secondary : .primary)
-                if !story.read, !story.summary.isEmpty { Text(story.summary).font(.hyle(14, relativeTo: .subheadline)).foregroundStyle(.secondary).lineLimit(2) }
+                .font(.hyle(12, relativeTo: .caption)).foregroundStyle(dim)
+                Text(story.title).font(.hyle(18, bold: !story.read, relativeTo: .headline)).foregroundStyle(story.read ? dim : ink)
+                if !story.read, !story.summary.isEmpty { Text(story.summary).font(.hyle(14, relativeTo: .subheadline)).foregroundStyle(dim).lineLimit(2) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if model.shows(story.image) { Picture(address: story.image).frame(width: 76, height: 76).clipped() }
