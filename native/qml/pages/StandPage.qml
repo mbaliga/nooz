@@ -129,7 +129,7 @@ FocusScope {
             Loader {
                 width: parent.width
                 active: stand.held > 0
-                height: active ? item.height : 0
+                height: item ? item.height : 0
                 sourceComponent: controls
             }
         }

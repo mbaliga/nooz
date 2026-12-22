@@ -75,7 +75,16 @@ Item {
             tryCompare(app.session, "refreshing", false)
             tryCompare(find("stand"), "count", 3)
         }
-        function settled() { tryVerify(function () { return !app.page.StackView || true }); wait(450) }
+        /** Long enough for a page to have slid in or out. */
+        function settled() { wait(450) }
+        /** The nth row of a list, brought into view. Qt 5.12 has no itemAtIndex. */
+        function nth(list, n) {
+            list.positionViewAtIndex(n, ListView.Center)
+            list.currentIndex = n
+            tryVerify(function () { return list.currentItem !== null })
+            wait(250)
+            return list.currentItem
+        }
         // A picture in the job log, since a CI machine has no screen to look at.
         function picture(name) {
             wait(400)
@@ -112,7 +121,7 @@ Item {
             picture("2-stand")
 
             var list = find("stories")
-            mouseClick(list.itemAtIndex(0))
+            mouseClick(nth(list, 0))
             tryCompare(app, "depth", 2)
             compare(app.page.story.title, "Harbour reopens after the storm")
             tryCompare(app.page, "loading", false)
@@ -160,7 +169,7 @@ Item {
             settled()
             compare(find("savedList").count, 1)
             picture("4-saved-dark")
-            mouseClick(find("savedList").itemAtIndex(0))
+            mouseClick(nth(find("savedList"), 0))
             tryVerify(function () { return app.page.isArticle })
             tryCompare(app.page, "loading", false)
             compare(app.page.paragraphs.length, 8)
@@ -210,11 +219,11 @@ Item {
             find("sourceFilter").text = "bbc"
             tryVerify(function () { return list.count > 0 && list.count < 42 })
             picture("5-sources")
-            var row = list.itemAtIndex(0)
+            var row = nth(list, 0)
             verify(!row.checked)
             mouseClick(row)
             compare(app.session.sources().length, 1)
-            verify(list.itemAtIndex(0).checked)
+            verify(nth(list, 0).checked)
             compare(app.session.importOpml(app.session.exportOpml()), 1)
         }
 
