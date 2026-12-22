@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import xyz.mdhv.riverwip.design.DayMixBar
 import xyz.mdhv.riverwip.design.Tokens
+import xyz.mdhv.riverwip.design.openLink
 import xyz.mdhv.riverwip.design.paperGrain
 import xyz.mdhv.riverwip.design.toComposeColor
 import xyz.mdhv.riverwip.design.R as DesignR
@@ -390,9 +391,7 @@ fun ReaderDetailScreen(
                 onToggleLens = onToggleLens,
                 onToggleClip = onToggleClip,
                 onOpenBrowser = {
-                    context.startActivity(
-                        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(item.canonicalUrl)),
-                    )
+                    context.openLink(item.canonicalUrl)
                 },
                 onShare = {
                     NewspaperShare.share(
@@ -703,9 +702,7 @@ internal fun ArticleFallback(fallback: ArticleUiState.Fallback, item: Item) {
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier
                 .clickable {
-                    context.startActivity(
-                        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(item.canonicalUrl)),
-                    )
+                    context.openLink(item.canonicalUrl)
                 }
                 .padding(top = Tokens.Spacing.xs),
         )

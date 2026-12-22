@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -257,10 +259,17 @@ private fun PageBody(
     fallback: @Composable (ArticleUiState.Fallback) -> Unit,
     endOfArticle: @Composable () -> Unit,
 ) {
+    // A summary-only story is one page however long the summary runs, and its
+    // way out ("Read the full story") comes last. So that page scrolls; pages of
+    // measured text never need to. The scroll sees a drag before the page-turn
+    // gestures do, and there is no second page for it to get in the way of.
+    val scrolls = state is ArticleUiState.Fallback
     Column(
         Modifier
             .fillMaxSize()
-            .padding(start = Tokens.Spacing.md, end = Tokens.Spacing.md, top = Tokens.Spacing.xxl),
+            .then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+            .padding(start = Tokens.Spacing.md, end = Tokens.Spacing.md, top = Tokens.Spacing.xxl)
+            .padding(bottom = if (scrolls) BOTTOM_RESERVE else 0.dp),
     ) {
         if (page == 0) {
             header(Modifier.fillMaxWidth().height(headerHeight))

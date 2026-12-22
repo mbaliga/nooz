@@ -194,5 +194,5 @@ private suspend fun decodeSoftwareBitmap(context: Context, imageUrl: String): an
 
 /** Offline mode: serve images from Coil's caches only, never the network. */
 private fun ImageRequest.Builder.offlineAware(): ImageRequest.Builder = networkCachePolicy(
-    if (xyz.mdhv.riverwip.data.net.OfflineMode.enabled) coil.request.CachePolicy.DISABLED else coil.request.CachePolicy.ENABLED,
+    if (xyz.mdhv.riverwip.model.OfflineMode.enabled) coil.request.CachePolicy.DISABLED else coil.request.CachePolicy.ENABLED,
 )

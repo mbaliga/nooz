@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  What Android may copy off this phone on Nooz's behalf (Android 12 and later,
+  which is every phone Nooz installs on).
+
+  Cloud backup: nothing. The reading log, the sources and the settings are
+  promised to stay on the device, and a backup to an online account is a copy
+  somewhere else. The manifest's allowBackup="false" already says so; repeating
+  it here keeps the answer the same if that attribute is ever changed.
+
+  Phone to phone, by cable or direct link when someone sets up a new device:
+  allowed, because that is the reader moving their own things. Except the API
+  key, which is sealed with a key that never leaves the old phone's hardware and
+  would arrive unreadable, and the downloaded models, which run to gigabytes and
+  can be downloaded again.
+
+  A reader who wants a copy has Settings, Your data, Export everything.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="byok_config.xml" />
+        <exclude domain="file" path="models" />
+    </device-transfer>
+</data-extraction-rules>

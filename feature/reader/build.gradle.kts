@@ -15,7 +15,11 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
-    testOptions { unitTests.isReturnDefaultValues = true }
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+        // Robolectric needs the merged resources to inflate a Compose host.
+        unitTests.isIncludeAndroidResources = true
+    }
 
     // The reader embeds :feature:lens (which depends on the flavored
     // :core:inference), so it needs the same flavor dimension declared —
@@ -52,4 +56,11 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    // Layout and accessibility assertions on real composables, on the JVM, the
+    // same set the other UI modules use.
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.junit)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

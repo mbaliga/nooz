@@ -48,6 +48,9 @@ jobs:
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: ./gradlew bundleFullRelease --stacktrace
 
+      - name: Native libraries load on 16 KB page phones
+        run: python3 tools/check_page_size.py app/build/outputs/bundle/fullRelease/*.aab
+
       - name: Upload release AAB
         uses: actions/upload-artifact@v4
         with:

@@ -6,6 +6,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.zip.GZIPInputStream
+import xyz.mdhv.riverwip.model.OfflineMode
 
 /**
  * Minimal HTTP GET over [HttpURLConnection] — zero third-party deps, so it is
@@ -40,7 +41,7 @@ class HttpClient(
         etag: String? = null,
         lastModified: String? = null,
     ): Response = withContext(Dispatchers.IO) {
-        if (OfflineMode.enabled) throw OfflineException()
+        OfflineMode.check()
         var current = url
         var redirects = 0
         while (true) {

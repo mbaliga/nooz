@@ -1,7 +1,7 @@
 package xyz.mdhv.riverwip
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -61,7 +61,8 @@ private enum class OnbStep { WELCOME, ADVANCED, TOUR }
 fun OnboardingScreen(
     byokConfig: ByokConfig,
     download: ModelDownloadUi,
-    onFinish: () -> Unit,
+    /** Setup is over. `chooseSources` is true after Advanced setup, which picks no sources on the reader's behalf. */
+    onFinish: (chooseSources: Boolean) -> Unit,
     onQuickSetup: () -> Unit,
     onSaveByok: (baseUrl: String, apiKey: String, model: String) -> Unit,
     onClearByok: () -> Unit,
@@ -70,8 +71,14 @@ fun OnboardingScreen(
     // rememberSaveable, not remember: rotating the phone mid-setup used to drop
     // the reader back on the welcome step, losing whichever door they'd picked.
     var step by rememberSaveable { mutableStateOf(OnbStep.WELCOME) }
+    var advanced by rememberSaveable { mutableStateOf(false) }
 
-    Box(Modifier.fillMaxSize()) {
+    // Back goes back a step. Without this it left the app in the middle of setup.
+    BackHandler(enabled = step != OnbStep.WELCOME) { step = OnbStep.WELCOME }
+
+    // A column, not two layers: Advanced setup and the tour are taller than half
+    // a phone, and as an overlay their first lines were drawn across the wordmark.
+    Column(Modifier.fillMaxSize()) {
         // The "articles loading" backdrop: the wordmark and a live candy-cane bar.
         Column(
             Modifier
@@ -90,14 +97,14 @@ fun OnboardingScreen(
             )
         }
 
-        // The setup card, docked to the bottom half.
+        // The setup card, docked to the bottom of what is left.
         Column(
             Modifier
-                .align(Alignment.BottomCenter)
+                .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(Tokens.Spacing.lg),
-            verticalArrangement = Arrangement.spacedBy(Tokens.Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(Tokens.Spacing.md, Alignment.Bottom),
         ) {
             when (step) {
                 OnbStep.WELCOME -> WelcomeStep(
@@ -105,21 +112,23 @@ fun OnboardingScreen(
                     // on an empty Stand — indistinguishable from Skip (owner: "the
                     // quick setup isn't doing any setup at all"). It now actually
                     // adds a small starter set, then hands off to the tour.
-                    onQuick = { onQuickSetup(); step = OnbStep.TOUR },
+                    onQuick = { onQuickSetup(); advanced = false; step = OnbStep.TOUR },
                     onAdvanced = { step = OnbStep.ADVANCED },
-                    onSkip = onFinish,
+                    onSkip = { onFinish(false) },
                 )
                 OnbStep.ADVANCED -> AdvancedStep(
                     byokConfig = byokConfig,
                     download = download,
                     onBack = { step = OnbStep.WELCOME },
-                    onDone = { step = OnbStep.TOUR },
-                    onSkip = onFinish,
+                    onDone = { advanced = true; step = OnbStep.TOUR },
+                    onSkip = { onFinish(false) },
                     onSaveByok = onSaveByok,
                     onClearByok = onClearByok,
                     onSetImmersive = onSetImmersive,
                 )
-                OnbStep.TOUR -> TourStep(onFinish = onFinish)
+                // Advanced setup is about the lens and the page, and used to end on
+                // an empty Stand, the same as Skip. It now ends in Sources.
+                OnbStep.TOUR -> TourStep(chooseSources = advanced, onFinish = { onFinish(advanced) })
             }
         }
     }
@@ -150,7 +159,7 @@ private fun WelcomeStep(onQuick: () -> Unit, onAdvanced: () -> Unit, onSkip: () 
 
 /** The send-off: what's here and where it lives. See [FeatureTourContent]. */
 @Composable
-private fun TourStep(onFinish: () -> Unit) {
+private fun TourStep(chooseSources: Boolean, onFinish: () -> Unit) {
     Text(
         stringResource(DesignR.string.tour_title),
         style = MaterialTheme.typography.titleLarge,
@@ -158,7 +167,11 @@ private fun TourStep(onFinish: () -> Unit) {
     )
     FeatureTourContent()
     Button(onClick = onFinish, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(DesignR.string.onboarding_start_reading))
+        Text(
+            stringResource(
+                if (chooseSources) DesignR.string.onboarding_choose_sources else DesignR.string.onboarding_start_reading,
+            ),
+        )
     }
 }
 

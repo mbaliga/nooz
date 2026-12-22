@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.annotation.WorkerThread
 import androidx.room.InvalidationTracker
 import java.io.File
+import kotlinx.coroutines.flow.first
 import xyz.mdhv.riverwip.data.cache.FullTextCache
 import xyz.mdhv.riverwip.data.db.RiverDatabase
 import xyz.mdhv.riverwip.data.net.FeedProbe
@@ -120,7 +121,13 @@ class RiverData private constructor(
                     readEventRepository = readEventRepository,
                 ),
                 homeWidgetRepository = HomeWidgetRepository(db.widgetDao()),
-                workerFactory = RiverWorkerFactory(itemRepository, weeklyAggregateRepository, articleRepository, afterFetch),
+                workerFactory = RiverWorkerFactory(
+                    itemRepository = itemRepository,
+                    weeklyAggregateRepository = weeklyAggregateRepository,
+                    articleRepository = articleRepository,
+                    offline = { settingsRepository.observeSettings().first().offlineMode },
+                    afterFetch = afterFetch,
+                ),
                 db = db,
             )
         }

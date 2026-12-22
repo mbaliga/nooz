@@ -16,6 +16,7 @@ import xyz.mdhv.riverwip.model.TranslationOption
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import xyz.mdhv.riverwip.model.OfflineMode
 
 private val Context.translationDataStore by preferencesDataStore(name = "translation")
 
@@ -160,6 +161,7 @@ class HttpTranslationDownloader : TranslationDownloader {
 
     override fun fetchTo(url: String, dest: File) {
 
+        OfflineMode.check()
         var current = url
         var redirects = 0
         while (true) {

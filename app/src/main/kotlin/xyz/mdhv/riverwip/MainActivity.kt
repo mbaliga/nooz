@@ -48,6 +48,7 @@ import xyz.mdhv.riverwip.feature.river.LoomViewModel
 import xyz.mdhv.riverwip.feature.sources.EditScreen
 import xyz.mdhv.riverwip.feature.sources.EditTab
 import xyz.mdhv.riverwip.feature.sources.SourcesViewModel
+import xyz.mdhv.riverwip.model.AppSettings
 import xyz.mdhv.riverwip.widget.WidgetDestination
 import xyz.mdhv.riverwip.widget.WidgetLinks
 import xyz.mdhv.riverwip.widget.WidgetRequest
@@ -111,7 +112,8 @@ fun RiverApp(widgetRequest: WidgetRequest? = null, onWidgetRequestHandled: () ->
             container.modelCatalogueRepository,
         ),
     )
-    val settings by settingsVm.settings.collectAsStateWithLifecycle()
+    val loadedSettings by settingsVm.loadedSettings.collectAsStateWithLifecycle()
+    val settings = loadedSettings ?: AppSettings()
 
     val readerVm: ReaderViewModel = viewModel(
         factory = ReaderViewModel.Factory(
@@ -227,12 +229,17 @@ fun RiverApp(widgetRequest: WidgetRequest? = null, onWidgetRequestHandled: () ->
                     delay(SPLASH_MILLIS)
                     splashDone = true
                 }
+            }
+            if (!splashDone || loadedSettings == null) {
                 SplashScreen()
                 return@BoxWithConstraints
             }
 
-            // First-run onboarding (owner's #19). The splash delay covers the
-            // DataStore load, so `onboarded` is settled by the time we're here.
+            // Set when Advanced setup ends, so the shell opens on Sources.
+            var startInSources by rememberSaveable { mutableStateOf(false) }
+
+            // First-run onboarding (owner's #19). The saved settings are loaded by
+            // now, so `onboarded` is the reader's own answer and not a default.
             if (!settings.onboarded) {
                 val modelCatalogue by settingsVm.modelCatalogue.collectAsStateWithLifecycle()
                 OnboardingScreen(
@@ -247,7 +254,10 @@ fun RiverApp(widgetRequest: WidgetRequest? = null, onWidgetRequestHandled: () ->
                         refreshing = settingsVm.modelCatalogueRefreshing,
                         error = settingsVm.modelCatalogueError,
                     ),
-                    onFinish = { settingsVm.completeOnboarding() },
+                    onFinish = { chooseSources ->
+                        startInSources = chooseSources
+                        settingsVm.completeOnboarding()
+                    },
                     onQuickSetup = { sourcesVm.quickSetup() },
                     onSaveByok = { url, key, model -> settingsVm.saveByok(url, key, model) },
                     onClearByok = { settingsVm.clearByok() },
@@ -256,7 +266,7 @@ fun RiverApp(widgetRequest: WidgetRequest? = null, onWidgetRequestHandled: () ->
                 return@BoxWithConstraints
             }
 
-            var screen by rememberSaveable { mutableStateOf(Screen.STAND) }
+            var screen by rememberSaveable { mutableStateOf(if (startInSources) Screen.EDIT else Screen.STAND) }
             // Which Edit tab to land on — the Stand's filter-summary text opens
             // Sources ("the current sources thing"), the settings cog opens
             // Settings; Edit shows both inline now, not behind a separate gear.

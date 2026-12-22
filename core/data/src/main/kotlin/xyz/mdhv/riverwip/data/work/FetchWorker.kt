@@ -7,6 +7,7 @@ import kotlinx.coroutines.CancellationException
 import xyz.mdhv.riverwip.data.repo.ArticleRepository
 import xyz.mdhv.riverwip.data.repo.ItemRepository
 import xyz.mdhv.riverwip.data.repo.WeeklyAggregateRepository
+import xyz.mdhv.riverwip.model.OfflineMode
 
 /**
  * Scheduled ingest (brief §P2): fetch every enabled source, ingest, roll the
@@ -21,13 +22,17 @@ class FetchWorker(
     private val itemRepository: ItemRepository,
     private val weeklyAggregateRepository: WeeklyAggregateRepository,
     private val articleRepository: ArticleRepository,
+    private val offline: suspend () -> Boolean = { OfflineMode.enabled },
     private val afterFetch: suspend () -> Unit = {},
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
         // Offline mode: nothing to fetch, and nothing to retry -- the next
-        // periodic run after the reader turns it off picks up as normal.
-        if (xyz.mdhv.riverwip.data.net.OfflineMode.enabled) return Result.success()
+        // periodic run after the reader turns it off picks up as normal. Asked
+        // of the saved setting, not of OfflineMode's flag: when this run is what
+        // started the process, that flag is still waiting for the setting to
+        // load and would let one round of requests out.
+        if (offline()) return Result.success()
         val result = try {
             itemRepository.fetchAndIngestAllEnabled()
             weeklyAggregateRepository.recompute()

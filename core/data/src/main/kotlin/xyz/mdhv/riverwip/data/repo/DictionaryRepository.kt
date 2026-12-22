@@ -20,6 +20,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.zip.GZIPInputStream
+import xyz.mdhv.riverwip.model.OfflineMode
 
 private val Context.dictionaryDataStore by preferencesDataStore(name = "dictionary")
 
@@ -70,7 +71,13 @@ class DictionaryRepository(private val context: Context) {
         runCatching {
             val dir = dictionariesDir().apply { mkdirs() }
             val tmp = File(dir, "${option.id}.download")
-            downloadTo(option.downloadUrl, tmp)
+            // A download that dies halfway must not leave its half behind.
+            try {
+                downloadTo(option.downloadUrl, tmp)
+            } catch (e: Exception) {
+                tmp.delete()
+                throw e
+            }
             val dest = fileFor(option.id)
             if (dest.exists()) dest.delete()
             if (!tmp.renameTo(dest)) { tmp.copyTo(dest, overwrite = true); tmp.delete() }
@@ -140,6 +147,7 @@ class DictionaryRepository(private val context: Context) {
     }
 
     private fun downloadTo(url: String, dest: File) {
+        OfflineMode.check()
         var current = url
         var redirects = 0
         while (true) {

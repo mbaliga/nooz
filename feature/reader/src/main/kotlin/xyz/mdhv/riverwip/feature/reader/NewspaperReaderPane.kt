@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import xyz.mdhv.riverwip.design.R as DesignR
 import xyz.mdhv.riverwip.design.Tokens
+import xyz.mdhv.riverwip.design.openLink
 import xyz.mdhv.riverwip.design.paperGrain
 import xyz.mdhv.riverwip.design.toComposeColor
 import xyz.mdhv.riverwip.model.AffectSpanDetector
@@ -243,9 +244,7 @@ fun NewspaperReaderPane(
                         color = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier
                             .clickable {
-                                context.startActivity(
-                                    android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(item.canonicalUrl)),
-                                )
+                                context.openLink(item.canonicalUrl)
                             }
                             .padding(top = Tokens.Spacing.xs),
                     )
@@ -277,9 +276,7 @@ fun NewspaperReaderPane(
             onToggleLens = onToggleLens,
             onToggleClip = onToggleClip,
             onOpenBrowser = {
-                context.startActivity(
-                    android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(item.canonicalUrl)),
-                )
+                context.openLink(item.canonicalUrl)
             },
             onShare = {
                 NewspaperShare.share(

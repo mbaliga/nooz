@@ -29,9 +29,6 @@ import xyz.mdhv.riverwip.data.repo.SettingsRepository
 import xyz.mdhv.riverwip.data.repo.SourceRepository
 import xyz.mdhv.riverwip.data.repo.TodayInHistoryRepository
 import xyz.mdhv.riverwip.data.repo.WeeklyAggregateRepository
-import xyz.mdhv.riverwip.inference.Provenance
-import xyz.mdhv.riverwip.inference.SynthesisRequest
-import xyz.mdhv.riverwip.inference.SynthesisResult
 import xyz.mdhv.riverwip.inference.TtsProvider
 import xyz.mdhv.riverwip.model.ArticleSearch
 import xyz.mdhv.riverwip.model.Classifier
@@ -45,7 +42,6 @@ import xyz.mdhv.riverwip.model.Region
 import xyz.mdhv.riverwip.model.Starters
 import xyz.mdhv.riverwip.model.Topic
 import xyz.mdhv.riverwip.model.WeekBucketing
-import java.io.File
 
 /** The reader's article state, once a reading session has begun. */
 sealed interface ArticleUiState {
@@ -67,35 +63,6 @@ sealed interface HistoryUiState {
     data class Ready(val events: List<HistoricalEvent>) : HistoryUiState
     data class Unavailable(val reason: String) : HistoryUiState
 }
-
-/**
- * Nooz Cast's state (owner's ask: a natural on-device narrator for the full
- * body, not the robotic system-TTS "Play" the reader's own listen control
- * has) — the "tap, then wait, then either a result or an honest reason"
- * contract, over an on-device provider with no cloud fallback at all.
- */
-sealed interface CastUiState {
-    data object Idle : CastUiState
-    data object Loading : CastUiState
-    /**
-     * [audioFile] is the rendered narration — always [Provenance.NATIVE];
-     * Cast has no cloud path to mark otherwise (owner: "a private anchor
-     * voice should never leave the device"). [skippedChunks] mirrors
-     * [xyz.mdhv.riverwip.inference.SynthesisResult.Success.skippedChunks] — a
-     * still-successful narration that's missing a piece of the article,
-     * which is otherwise indistinguishable from a complete one.
-     */
-    data class Ready(val audioFile: File, val provenance: Provenance, val skippedChunks: Int = 0) : CastUiState
-    /**
-     * The provider ran but declined or errored — never silent (brief §3).
-     * [needsSetup] distinguishes "the narration model isn't downloaded yet"
-     * (actionable — point at Settings) from a genuine runtime error.
-     */
-    data class Unavailable(val reason: String, val needsSetup: Boolean = false) : CastUiState
-}
-
-/** Cast's own gate — the narration model is downloaded on its own, separately from any other model. */
-private const val CAST_NOT_CONFIGURED_REASON = "Nooz Cast won't work until the on-device narration model is downloaded."
 
 /** How often the reading-aside clock below checks in, and how long a real reading stretch must run before the next pick (matches the web reader's identical cadence). */
 private const val READING_CLOCK_TICK_MS = 5_000L
@@ -204,6 +171,10 @@ class ReaderViewModel(
 
     private val allItems: StateFlow<List<Item>> = itemRepository.observeItemsForEnabledSources()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    /** How many stories the chosen sources hold before the region and topic filter, so an empty Stand can tell which of the two emptied it. */
+    val storiesBeforeFilter: StateFlow<Int> = allItems.map { it.size }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), 0)
 
     /** The standing region + topics filter (set on the globe, persisted). */
     val filter: StateFlow<ReaderFilter> = settingsRepository.observeFilter()
@@ -323,60 +294,31 @@ class ReaderViewModel(
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), FlashDesk.Desk.EMPTY)
 
-    private val _castState = MutableStateFlow<CastUiState>(CastUiState.Idle)
-
     /**
-     * Nooz Cast (owner's ask): narrates whichever article is currently open
-     * or resting ([articleState]) in a natural on-device voice — the full
-     * body. With no article open (the Stand), it reads a short briefing of
-     * the day's lead stories instead of refusing. [ttsProvider] is a single
+     * Nooz Cast (owner's ask): narrates the open article in a natural on-device
+     * voice, or a short briefing of the day's lead stories from the Stand. See
+     * [CastController] for what counts as open. [ttsProvider] is a single
      * on-device provider, never a router: Cast has no BYOK/cloud fallback at
      * all (owner: "a private anchor voice should never leave the device").
      */
-    val castState: StateFlow<CastUiState> = _castState
+    private val cast = CastController(
+        scope = viewModelScope,
+        provider = ttsProvider,
+        articleId = { selectedItem?.id?.takeUnless { openedAtRest } },
+        articleText = { currentArticleBody() },
+        briefing = { FlashDesk.briefing(FlashDesk.desk(items.value, clock())) },
+    )
+    val castState: StateFlow<CastUiState> = cast.state
 
-    fun requestCast() {
-        if (_castState.value is CastUiState.Loading) return
-        // Captured now, not re-read after the suspend points below: Cast
-        // narrates "whichever article is open" at the moment of the tap, and
-        // requestCast()/synthesize() can take long enough (loading a 173k-word
-        // lexicon, an 86MB ONNX session, a full forward pass) for the reader
-        // to have opened a different article before either finishes. Without
-        // this, a stale result would land in the one shared _castState and be
-        // shown as if it belonged to whatever article happens to be open when
-        // the coroutine resumes rather than the one that was open when Cast
-        // was actually tapped.
-        val requestedItemId = selectedItem?.id
-        viewModelScope.launch {
-            _castState.value = CastUiState.Loading
-            if (!ttsProvider.isAvailable()) {
-                if (selectedItem?.id == requestedItemId) {
-                    _castState.value = CastUiState.Unavailable(CAST_NOT_CONFIGURED_REASON, needsSetup = true)
-                }
-                return@launch
-            }
-            val body = if (selectedItem != null) {
-                currentArticleBody()
-            } else {
-                FlashDesk.briefing(FlashDesk.desk(items.value, clock()))
-            }
-            if (selectedItem?.id != requestedItemId) return@launch
-            if (body.isNullOrBlank()) {
-                _castState.value = CastUiState.Unavailable(
-                    if (selectedItem != null) "This article is still loading." else "Nothing has flowed in the last day to read.",
-                )
-                return@launch
-            }
-            val result = ttsProvider.synthesize(SynthesisRequest(body))
-            if (selectedItem?.id != requestedItemId) return@launch
-            _castState.value = when (result) {
-                is SynthesisResult.Success -> CastUiState.Ready(result.audioFile, result.provenance, result.skippedChunks)
-                is SynthesisResult.Failed -> CastUiState.Unavailable(result.reason)
-            }
-        }
-    }
+    /** Whether a tap on Cast reads the open article (true) or the Stand's briefing (false). */
+    val castReadsArticle: Boolean get() = cast.readsArticle
 
-    /** The open/resting article's full text — Cast's input, falling back to the feed summary only if the real body never loaded. */
+    fun requestCast() = cast.request()
+
+    /** Cast's card has appeared: look again at whether its model is on the device. */
+    fun recheckCastSetup() = cast.recheckSetup()
+
+    /** The open article's full text — Cast's input, falling back to the feed summary only if the real body never loaded. */
     private fun currentArticleBody(): String? = when (val s = _articleState.value) {
         is ArticleUiState.Loaded -> s.paragraphs.joinToString("\n\n")
         is ArticleUiState.Fallback -> s.summary
@@ -469,14 +411,6 @@ class ReaderViewModel(
                 .first { it }
             if (_lastRefresh.value == null) refresh()
         }
-        // Nooz Cast knows upfront whether its model is on the device, rather
-        // than only after a tap — its own gate, since Kokoro is a separate,
-        // independently-downloaded model.
-        viewModelScope.launch {
-            if (!ttsProvider.isAvailable() && _castState.value == CastUiState.Idle) {
-                _castState.value = CastUiState.Unavailable(CAST_NOT_CONFIGURED_REASON, needsSetup = true)
-            }
-        }
         // The reading-aside clock (owner's ask, matching the web reader): every
         // few minutes of actual reading -- gated on readerActive, so time spent
         // elsewhere in the app or with the screen off never counts -- pick a
@@ -547,16 +481,7 @@ class ReaderViewModel(
         openedAtRest = rest
         selectedItem = item
         _articleState.value = ArticleUiState.Loading
-        // castState's own doc comment says Cast narrates "whichever article
-        // is currently open" — a Ready/Loading result belongs to whatever
-        // article was open when it was requested, not necessarily this new
-        // one, so it's reset rather than left showing (or about to show) the
-        // previous article's narration under the newly-opened headline. A
-        // needsSetup Unavailable (no model downloaded) is left alone: that
-        // gate is true regardless of which article is open, not a per-article
-        // result to discard. requestCast()'s own id check discards any
-        // in-flight request that resolves after this point.
-        resetCastForNewSubject()
+        cast.subjectChanged()
         viewModelScope.launch {
             if (!rest) readEventRepository.record(item.id, DwellBucket.GLANCE, viaRiver)
             val text = articleRepository.textFor(item.id, item.canonicalUrl)
@@ -572,6 +497,7 @@ class ReaderViewModel(
     fun markEngaged() {
         if (!openedAtRest) return
         openedAtRest = false
+        cast.subjectChanged()
         selectedItem?.let { viewModelScope.launch { readEventRepository.record(it.id, DwellBucket.GLANCE, false) } }
     }
 
@@ -597,16 +523,7 @@ class ReaderViewModel(
         }
         openedAtRest = false
         selectedItem = null
-        // Back on the Stand, Cast is about the briefing, not the article just
-        // closed; and an article request still in flight now discards itself,
-        // so leaving Loading here would spin forever.
-        resetCastForNewSubject()
-    }
-
-    private fun resetCastForNewSubject() {
-        if ((_castState.value as? CastUiState.Unavailable)?.needsSetup != true) {
-            _castState.value = CastUiState.Idle
-        }
+        cast.subjectChanged()
     }
 
     class Factory(

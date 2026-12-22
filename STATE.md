@@ -3,8 +3,8 @@
 Living build state. Updated every session (brief §0).
 
 - **Working register:** omission. Name: **Nooz** (owner-decided 2026-07-10, see
-  D5). License, taxonomy labels, metaphor language remain **RESERVED** — see
-  §RESERVED. Package: `dev.asystemofcells.nooz` (owner-decided 2026-07-20, via
+  D5). Licence: PolyForm Noncommercial (`LICENSE`, on `main` since PR #20).
+  Taxonomy labels and metaphor language remain **RESERVED** — see §RESERVED. Package: `dev.asystemofcells.nooz` (owner-decided 2026-07-20, via
   Play Console registration; rename applied).
 - **Current phase:** P0–P7 substantially built, plus the owner's 2026-07-11/12
   feature round (see D9–D13): the reader "one more cut" (real Hyle fonts,
@@ -2505,6 +2505,58 @@ respect as the CI-caught log above.
   are its only compile check and the first real look is the next build.
   New strings are English-only until translated; they are new keys so no
   language keeps the old "ten words" claim.
+- **D69 — One release line again, and a pass over what a reader meets first
+  (2026-12-22, versionCode 9 / 0.5.1).** `main` and `claude/app-build-d1f9s6` had
+  diverged since PR #11 was squashed: `main` had the widgets, the licence, the
+  listing, the desktop skeleton and D60 to D64; the other had the icon master (D67)
+  and, in PR #23, Cast, Flash and page turn (D68). They were merged three-way
+  against the squashed commit's real parent and compared line by line in both
+  directions: every line either side added is here, or was replaced by the other
+  side's newer version of the same thing. From here `main` is the only trunk.
+  **Found by reading the merged app, and fixed:**
+  - *The Stand's Refresh and Settings buttons were not there on phones.* Seven 48dp
+    buttons and the filter summary shared one row, and on a phone the Stand is
+    264 to 316dp wide because the resting article peeks at its edge. The row gave the
+    last buttons no width at all. Now two lines below 520dp (`StandControls`), and
+    `StandTest` measures every button at those widths.
+  - *Cast said one thing and did another.* D68 assumed no article is open on the
+    Stand. On a phone the newest story always rests there, so "hear today's lead
+    stories" read out whichever story was peeking. And "needs its model" was decided
+    once at start, so downloading the model changed nothing until the app was
+    restarted; and closing an article while it was being narrated left a spinner that
+    never ended. `CastController` now holds those rules, with tests.
+  - *Offline was not offline.* Dictionary, translation and model downloads and the
+    reader's own AI provider opened their own connections and never asked. All do now,
+    and `OfflineModeTest` reads the source and fails if a new one does not. The
+    background fetch asks the saved setting, not the flag that is still loading when
+    the fetch is what started the app.
+  - *"It stays on your phone" was not true of backups.* `allowBackup` was on, so the
+    reading log and the reader's API key went to their Google account's backup. Cloud
+    backup is off; moving to a new phone still carries everything but the key and the
+    models. The key is now sealed by the Android Keystore, which the code had been
+    calling a stopgap since D18.
+  - *An empty Stand sent people in circles.* With a region that hid everything it said
+    "tap to check again"; offline, it offered a fetch. `StandEmpty` names the reason
+    and the tap does the thing that helps.
+  - *First run:* Advanced setup ended on an empty Stand, the same as Skip; it now ends
+    in Sources. Back in setup left the app. The setup card was drawn over the wordmark
+    when it was tall. A slow start could show setup again to someone already set up.
+  - *A link nothing could open crashed the app* (no browser, or a malformed link in a
+    feed). `openLink` says so instead, and only sends out http and https.
+  - *Native libraries were linked for 4 KB pages.* Play refuses that for an app
+    targeting Android 15 or later. Now 16 KB, checked on what is packaged.
+  - A summary-only story in page-turn mode could run off its one page, taking "Read the
+    full story" with it; it scrolls. A download that failed halfway kept its half on
+    disk. Exporting over a longer file left the old file's tail in it. OPML import said
+    nothing, whatever happened.
+  - The model list was fetched from the `claude/app-build-d1f9s6` branch, so deleting
+    that branch would have broken released apps. It reads `main`. **Aarso still points at
+    the old branch** (D16).
+  **The privacy policy had fallen behind the app:** it said nothing but the added feeds
+  is ever contacted. It now lists every request the app can make, and so do the Play
+  answers. CI fails if a library adds a permission, or if the listing outgrows Play's
+  limits.
+  **Not verified:** anything on a device; see `DEVICE_CHECKS.md`.
 
 ## Schema versions
 - Data model: **v2**, materialized in Room (`SourceEntity`, `ItemEntity`,
@@ -2605,7 +2657,7 @@ respect as the CI-caught log above.
 ---
 
 ## RESERVED — never decide, never suggest in-product
-Still reserved: license; any visual metaphor language; final taxonomy labels;
+Still reserved: any visual metaphor language; final taxonomy labels;
 any mythological/metaphorical naming; Tier B paid-key decisions. No
 Marvel/Loki/TVA references anywhere (loom image guides form only, never copy).
 

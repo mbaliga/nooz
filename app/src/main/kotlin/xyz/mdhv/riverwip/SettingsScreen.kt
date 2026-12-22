@@ -84,6 +84,7 @@ import xyz.mdhv.riverwip.data.repo.ModelDownloadState
 import xyz.mdhv.riverwip.data.repo.SettingsRepository
 import xyz.mdhv.riverwip.data.repo.TranslationRepository
 import xyz.mdhv.riverwip.crash.CrashRecovery
+import xyz.mdhv.riverwip.design.openLink
 import xyz.mdhv.riverwip.inference.byok.ByokConfig
 import xyz.mdhv.riverwip.inference.byok.ByokConfigStore
 import xyz.mdhv.riverwip.model.StorageBudget
@@ -191,6 +192,15 @@ class SettingsViewModel(
         byokStore.clear()
         byokConfig = byokStore.load()
     }
+
+    /**
+     * The saved settings, or null until they have been read from disk. The shell
+     * waits for this before deciding whether to show first-run setup: on a slow
+     * start, the defaults in [settings] say "never set up" to someone who was.
+     */
+    val loadedSettings: StateFlow<AppSettings?> =
+        repo.observeSettings().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), null)
+
     val settings: StateFlow<AppSettings> =
         repo.observeSettings().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), AppSettings())
 
@@ -1300,7 +1310,7 @@ private fun YourDataSection(vm: SettingsViewModel) {
             scope.launch {
                 val json = vm.exportJson()
                 withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) }
+                    context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(json.toByteArray()) }
                 }
                 exporting = false
             }
@@ -1328,18 +1338,18 @@ private fun YourDataSection(vm: SettingsViewModel) {
  */
 @Composable
 internal fun AboutSection() {
-    val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
     SectionHeading(stringResource(DesignR.string.settings_about))
     Text(
         stringResource(DesignR.string.settings_about_body),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onBackground,
     )
-    TextButton(onClick = { uriHandler.openUri("https://mdhv.xyz") }, contentPadding = PaddingValues(0.dp)) {
+    TextButton(onClick = { context.openLink("https://mdhv.xyz") }, contentPadding = PaddingValues(0.dp)) {
         Text(stringResource(DesignR.string.settings_visit_studio))
     }
     TextButton(
-        onClick = { uriHandler.openUri("https://github.com/mbaliga/nooz") },
+        onClick = { context.openLink("https://github.com/mbaliga/nooz") },
         contentPadding = PaddingValues(0.dp),
     ) {
         Text(stringResource(DesignR.string.settings_view_source))
@@ -1360,7 +1370,7 @@ internal fun AboutSection() {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { uriHandler.openUri(app.url) }
+                .clickable { context.openLink(app.url) }
                 .padding(vertical = Tokens.Spacing.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {

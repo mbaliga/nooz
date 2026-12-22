@@ -17,6 +17,8 @@ class RiverWorkerFactory(
     private val itemRepository: ItemRepository,
     private val weeklyAggregateRepository: WeeklyAggregateRepository,
     private val articleRepository: ArticleRepository,
+    /** Whether the reader's saved Offline setting is on. */
+    private val offline: suspend () -> Boolean,
     /** Runs at the end of every fetch, success or not; the app redraws its home-screen widgets here. */
     private val afterFetch: suspend () -> Unit = {},
 ) : WorkerFactory() {
@@ -25,7 +27,7 @@ class RiverWorkerFactory(
         workerClassName: String,
         workerParameters: WorkerParameters,
     ): ListenableWorker? = when (workerClassName) {
-        FetchWorker::class.java.name -> FetchWorker(appContext, workerParameters, itemRepository, weeklyAggregateRepository, articleRepository, afterFetch)
+        FetchWorker::class.java.name -> FetchWorker(appContext, workerParameters, itemRepository, weeklyAggregateRepository, articleRepository, offline, afterFetch)
         else -> null
     }
 }

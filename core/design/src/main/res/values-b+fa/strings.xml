@@ -7,7 +7,7 @@
 
   Edit the JSON and re-run the generator. Keys absent here fall back to
   values/strings.xml, per key, so a partial translation is safe to ship.
-  374 of 422 strings translated.
+  374 of 438 strings translated.
 -->
 <resources>
 

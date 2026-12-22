@@ -23,7 +23,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FlashOn
@@ -41,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -256,7 +259,12 @@ private fun FlashStoryPage(
     ).toString()
 
     Column(
-        Modifier.fillMaxSize().padding(horizontal = Tokens.Spacing.lg, vertical = Tokens.Spacing.xxl),
+        // Scrolls only when a large text size makes one story taller than the
+        // screen; a drag it does not need goes on to the pager and turns the card.
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = Tokens.Spacing.lg, vertical = Tokens.Spacing.xxl),
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
@@ -329,13 +337,15 @@ private fun FlashEndPage(desk: FlashDesk.Desk, onClose: () -> Unit) {
 
 /**
  * Nooz Cast's own card (owner: a natural on-device narrator, own gate, own
- * icon). On the Stand no article is open, so it reads a short briefing of the
- * day's lead stories; [ReaderViewModel.requestCast] narrates the open article
- * when there is one.
+ * icon). It says what it will read: a short briefing of the day's lead stories
+ * on the Stand, or the open article when one is open beside the list (the
+ * two-pane layout). See [CastController].
  */
 @Composable
 private fun CastCardBody(vm: ReaderViewModel, onOpenSetup: () -> Unit) {
     val state by vm.castState.collectAsStateWithLifecycle()
+    val readsArticle = vm.castReadsArticle
+    LaunchedEffect(Unit) { vm.recheckCastSetup() }
 
     val notConfigured = (state as? CastUiState.Unavailable)?.needsSetup == true
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.Spacing.xs)) {
@@ -351,12 +361,16 @@ private fun CastCardBody(vm: ReaderViewModel, onOpenSetup: () -> Unit) {
         is CastUiState.Idle -> Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClickLabel = stringResource(DesignR.string.cast_action_briefing)) { vm.requestCast() }
+                .clickable(
+                    onClickLabel = stringResource(
+                        if (readsArticle) DesignR.string.cast_action_narrate else DesignR.string.cast_action_briefing,
+                    ),
+                ) { vm.requestCast() }
                 .padding(top = Tokens.Spacing.xxs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                stringResource(DesignR.string.cast_tap_to_hear_briefing),
+                stringResource(if (readsArticle) DesignR.string.cast_tap_to_hear else DesignR.string.cast_tap_to_hear_briefing),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
@@ -369,7 +383,7 @@ private fun CastCardBody(vm: ReaderViewModel, onOpenSetup: () -> Unit) {
         ) {
             CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
             Text(
-                stringResource(DesignR.string.cast_narrating_briefing),
+                stringResource(if (readsArticle) DesignR.string.cast_narrating else DesignR.string.cast_narrating_briefing),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

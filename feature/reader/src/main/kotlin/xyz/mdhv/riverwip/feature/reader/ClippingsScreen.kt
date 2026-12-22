@@ -1,6 +1,5 @@
 package xyz.mdhv.riverwip.feature.reader
 
-import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +50,7 @@ import xyz.mdhv.riverwip.data.repo.ClippingRepository
 import xyz.mdhv.riverwip.design.EmptyState
 import xyz.mdhv.riverwip.design.R as DesignR
 import xyz.mdhv.riverwip.design.Tokens
+import xyz.mdhv.riverwip.design.openLink
 import xyz.mdhv.riverwip.design.paperGrain
 import xyz.mdhv.riverwip.design.topFadingEdge
 import xyz.mdhv.riverwip.design.toComposeColor
@@ -121,7 +121,7 @@ fun ClippingsScreen(
                         TornClippingCard(
                             clip = clip,
                             paperGrain = paperGrain,
-                            onOpen = { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(clip.url))) },
+                            onOpen = { context.openLink(clip.url) },
                             onShare = { NewspaperShare.share(context, clip.title, clip.sourceTitle, clip.author, clip.url) },
                             onRemove = { vm.remove(clip.itemId) },
                         )
