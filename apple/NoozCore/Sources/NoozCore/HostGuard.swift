@@ -6,9 +6,8 @@ import Foundation
 /// phone, so this is a courtesy against a pasted `http://192.168.1.1/` source rather than
 /// an SSRF defence for a server, but it is kept identical so the two never disagree.
 ///
-/// Known gaps shared with the reference: a hostname that only resolves to an internal
-/// address (DNS rebinding) is not detected, and the `fc`/`fd` prefix test also refuses
-/// ordinary hostnames that start with those letters.
+/// Known gap shared with the reference: a hostname that only resolves to an internal
+/// address (DNS rebinding) is not detected.
 public enum HostGuard {
     public static func isBlocked(_ hostname: String) -> Bool {
         let lower = hostname.lowercased()
@@ -24,7 +23,7 @@ public enum HostGuard {
             return false
         }
 
-        if lower == "::1" || lower.hasPrefix("fe80:") || lower.hasPrefix("fc") || lower.hasPrefix("fd") {
+        if lower == "::1" || lower.hasPrefix("fe80:") || (lower.contains(":") && (lower.hasPrefix("fc") || lower.hasPrefix("fd"))) {
             return true
         }
         return false

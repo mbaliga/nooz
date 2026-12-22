@@ -35,6 +35,8 @@ kotlin {
                 srcDir("../core/inference/src/test/kotlin")
                 include("**/inference/local/kokoro/**")
                 exclude("**/KokoroLexicon.kt")
+                // Looks in the Android module's own assets folder; ci.yml runs it there.
+                exclude("**/AssetPackagingTest.kt")
             }
             dependencies {
                 implementation(libs.junit)

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>dev.asystemofcells.nooz</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary=https://polyformproject.org/licenses/noncommercial/1.0.0</project_license>
+  <name>Nooz</name>
+  <summary>News reader for the sources you choose</summary>
+  <description>
+    <p>Nooz shows the stories your own sources publish, newest first, and how much of what flowed you read.</p>
+    <ul>
+      <li>Reads RSS, Atom and JSON feeds, from a catalogue of 141 sources or any address you paste</li>
+      <li>Opens the whole article as plain, quiet text, with no advertising around it</li>
+      <li>Keeps saved stories and the newest unread ones for reading with no connection</li>
+      <li>Has no account and no tracking: what you read stays in one file on this device</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">dev.asystemofcells.nooz.desktop</launchable>
+  <url type="homepage">https://github.com/mbaliga/nooz</url>
+  <content_rating type="oars-1.1"/>
+</component>

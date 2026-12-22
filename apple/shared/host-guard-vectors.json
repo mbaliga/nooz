@@ -23,6 +23,7 @@
     { "host": "example.com", "blocked": false },
     { "host": "feeds.bbci.co.uk", "blocked": false },
     { "host": "news.ycombinator.com", "blocked": false },
-    { "host": "fcbarcelona.com", "blocked": true, "note": "SHARED QUIRK: the reference guard's startsWith('fc') also refuses hostnames beginning fc/fd. Kept identical on purpose so the native shell and the web proxy never disagree; fixing it is a web/ change (owner)." }
+    { "host": "fcbarcelona.com", "blocked": false },
+    { "host": "fdic.gov", "blocked": false }
   ]
 }

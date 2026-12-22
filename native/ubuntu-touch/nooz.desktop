@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Nooz
+Comment=A news reader for the sources you choose
+Exec=qmlscene $@ Main.qml
+Icon=icon.png
+Terminal=false
+Type=Application
+X-Lomiri-Touch=true
+X-Ubuntu-Touch=true
+X-Lomiri-Splash-Color=#F7F6F3

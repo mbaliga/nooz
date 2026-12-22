@@ -1,0 +1,10 @@
+{
+  "name": "@CLICK_NAME@",
+  "title": "Nooz",
+  "description": "A news reader for the sources you choose, with nothing to sign up for.",
+  "architecture": "all",
+  "version": "@VERSION@",
+  "maintainer": "@CLICK_MAINTAINER@",
+  "framework": "@CLICK_FRAMEWORK@",
+  "hooks": { "nooz": { "apparmor": "nooz.apparmor", "desktop": "nooz.desktop" } }
+}

@@ -98,7 +98,7 @@ function isBlockedTarget(hostname) {
     return false;
   }
 
-  if (lower === '::1' || lower.startsWith('fe80:') || lower.startsWith('fc') || lower.startsWith('fd')) {
+  if (lower === '::1' || lower.startsWith('fe80:') || /^f[cd][0-9a-f]{0,2}:/.test(lower)) {
     return true; // IPv6 loopback, link-local, unique-local
   }
   return false;

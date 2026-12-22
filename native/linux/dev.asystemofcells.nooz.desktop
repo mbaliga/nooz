@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Nooz
+GenericName=News Reader
+Comment=A news reader for the sources you choose
+Exec=nooz
+Icon=dev.asystemofcells.nooz
+Terminal=false
+Categories=Network;Feed;News;
+Keywords=news;rss;atom;feed;reader;
+StartupWMClass=nooz
