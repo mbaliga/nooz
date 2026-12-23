@@ -1,0 +1,10 @@
+{
+  "name": "nooz-native",
+  "private": true,
+  "type": "module",
+  "description": "Nooz for Ubuntu Touch and Linux. No dependencies.",
+  "scripts": {
+    "stage": "bash scripts/stage.sh",
+    "test": "bash scripts/stage.sh && node --test tests/*.test.mjs"
+  }
+}

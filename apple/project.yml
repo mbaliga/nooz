@@ -1,0 +1,114 @@
+# XcodeGen spec. `xcodegen generate` writes Nooz.xcodeproj (not committed).
+# Run scripts/stage.sh first: it brings the core and the fonts.
+name: Nooz
+options:
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+configFiles:
+  Debug: Config/Identity.xcconfig
+  Release: Config/Identity.xcconfig
+packages:
+  NoozKit:
+    path: NoozKit
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targets:
+  Nooz:
+    type: application
+    platform: iOS
+    sources:
+      - path: Nooz/Sources
+      - path: Nooz/Shared
+      - path: Nooz/Assets.xcassets
+      - path: Nooz/PrivacyInfo.xcprivacy
+      - path: Nooz/Fonts
+        buildPhase: resources
+    dependencies:
+      - package: NoozKit
+        product: NoozKit
+      - package: NoozKit
+        product: NoozGlance
+      - target: NoozWidgets
+    info:
+      path: Nooz/Info.plist
+      properties:
+        CFBundleDisplayName: Nooz
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.news
+        UILaunchScreen: {}
+        # What a widget opens: nooz://story/<id>, nooz://loom, nooz://front. It only ever moves within the app.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.asoc.nooz
+            CFBundleURLSchemes: [nooz]
+        UIAppFonts: [hyle_grotesk_classic_regular.ttf, hyle_grotesk_classic_bold.ttf, hyle_print_regular.ttf, pt_serif_regular.ttf]
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        # Standard HTTPS only: no proprietary or non-exempt cryptography.
+        ITSAppUsesNonExemptEncryption: false
+        # No NSAppTransportSecurity exceptions (the core asks only for https) and no
+        # usage descriptions: no camera, microphone, location, photos or contacts.
+    settings:
+      base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: Nooz/Nooz.entitlements
+  NoozWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: NoozWidgets
+      - path: Nooz/Shared
+      - path: Nooz/Fonts/hyle_print_regular.ttf
+        buildPhase: resources
+      - path: Nooz/Fonts/hyle_grotesk_classic_regular.ttf
+        buildPhase: resources
+    dependencies:
+      - package: NoozKit
+        product: NoozGlance
+    info:
+      path: NoozWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Nooz
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIAppFonts: [hyle_print_regular.ttf, hyle_grotesk_classic_regular.ttf]
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: NO
+        PRODUCT_BUNDLE_IDENTIFIER: com.asoc.nooz.widgets
+        CODE_SIGN_ENTITLEMENTS: NoozWidgets/NoozWidgets.entitlements
+  NoozUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [NoozUITests]
+    dependencies:
+      - target: Nooz
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.asoc.nooz.uitests
+schemes:
+  Nooz:
+    build:
+      targets:
+        Nooz: all
+        NoozUITests: [test]
+    test:
+      config: Debug
+      targets: [NoozUITests]

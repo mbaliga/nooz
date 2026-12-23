@@ -2561,6 +2561,72 @@ respect as the CI-caught log above.
   PNGs (`f2707a7`), square and round; Android puts a plain PNG on a white plate at a smaller
   size, so those, and the `roundIcon` that pointed at them, are gone.
   **Not verified:** anything on a device; see `DEVICE_CHECKS.md`.
+- **D70 — One core, native screens, in place of the web-view shells (2026-12-22).** The three shells
+  of PR #22 (a WKWebView on iOS, QtWebEngine on Ubuntu Touch and Linux) each wrapped `web/`. The owner
+  asked for native apps, not substitutes, so they are replaced rather than finished. What decides how
+  a feed is read, what an article's text is, which topic a story has, and what is stored is now
+  `native/src`: plain JavaScript with no dependency, because both Qt and iOS carry a JavaScript engine
+  of their own. It shares the topic lexicon with the web reader and is held to the Android app's
+  article test pages, source catalogue and colours by its own tests (`native/tests`).
+  The web reader's address guard refused every host starting with `fc` or `fd` (fcbarcelona.com,
+  fdic.gov) as if it were a private IPv6 address; that is fixed there too.
+- **D71 — Ubuntu Touch and Linux (2026-12-22).** `native/qml`: one QML app, in Lomiri's MainView on the
+  phone (`native/ubuntu-touch`, an all-architecture click for ubuntu-sdk-20.04 that asks for
+  networking and the Content Hub) and in a window on Linux (`native/linux`, a small C++ host and a
+  .deb). `.github/workflows/native.yml` runs the app against a real database on Qt 5.15 and Qt 5.12,
+  installs the .deb on Ubuntu 22.04, 24.04 and 26.04, and starts the click's own page inside the
+  Ubuntu Touch build image. Not proven: anything on a phone or a desktop with a screen.
+  Provisional: the click name `nooz.asoc` and its maintainer (`native/ubuntu-touch/identity.env`).
+- **D72 — iPhone and iPad (2026-12-22).** `apple/`: SwiftUI over `NoozKit`, which runs `native/src` in
+  JavaScriptCore with SQLite and URLSession. `.github/workflows/ios.yml` tests the engine on macOS,
+  walks the core loop on an iPhone and an iPad simulator, and archives an unsigned device build. Not
+  proven: anything on a device, and the network beyond a stand-in for it. Signing, TestFlight and the
+  store need the owner's Apple account.
+- **D73 — The native apps get what makes Nooz Nooz (2026-12-23).** On all four devices, over the same core:
+  a front page in place of a plain list as the first view; the lens, whose word lists are read out of
+  `BiasLexicon.kt` at build time and whose tests are the Android ones; the Loom by day, 7 and 30 days, with
+  Contrast; Today in History and the dictionary, both off until asked for. The front page's rule is stated in
+  `native/src/front.mjs`; it follows the Stand's faces, bar and rules, and it is this build's design, not one of
+  the owner's mocks. On iPhone and iPad also a neutral rewrite by Apple's on-device model behind the fidelity
+  guard, and two widgets that hold to `docs/widgets.md`. `ios.yml` moved to Xcode 26, the oldest the App Store
+  takes. The iOS database is left out of backups, to match Android's `allowBackup="false"`; the cost is that a
+  new phone starts without it. Left out on purpose: Flash, Cast, translation, the globe. Not proven: anything on
+  a device, a widget on a real home screen, what Apple's model writes, and Wikipedia's and GitHub's real answers
+  through the apps.
+
+## Spike K1: Room-KMP + FTS4 on a desktop JVM (CONTAINER-BUILD-ONLY, linux-x64 JVM)
+Throwaway, in `desktop/spikes/room-fts/` (standalone build; not in the root build, not
+run by `desktop-linux.yml`). Room 2.7.1, `sqlite-bundled` 2.5.1 `BundledSQLiteDriver`,
+Kotlin 2.1.20 (the OQ-17 pin). It compiles the app's real `Entities.kt` and DAOs by
+directory; only `RiverDatabase` is a spike copy. Not run on Android, a device or any
+other OS.
+
+**Verdict: Room-KMP works for this store. `@Fts4(tokenizer = unicode61)` is accepted
+unchanged and no desktop-only store behind the DAO interfaces is needed.**
+Real output of `cd desktop/spikes/room-fts && ../../../gradlew test --stacktrace`
+(BUILD SUCCESSFUL, 5 of 5 tests passed):
+- `migratingFromV3KeepsTheReadersOwnData` PASSED: v3 rows survive `MIGRATION_3_4`,
+  `runMigrationsAndValidate` against the checked-in `4.json` accepts the result.
+- `ftsIndexFindsBothLatinAndIndicScriptsByPrefix` PASSED (Latin, Telugu, Devanagari
+  prefix hits, multi-term AND by whitespace), with one divergence below.
+- `reindexingAnArticleDoesNotDuplicateIt` PASSED.
+- `exportedSchemaHasTheSameIdentityHashAsTheCheckedInV4` PASSED:
+  `identityHash app=dc7c8e3bd7b27e49edc44d114204e312 kmp=dc7c8e3bd7b27e49edc44d114204e312`.
+  The KMP-exported JSON omits only empty defaults (`foreignKeys`, `views`, empty
+  `indices`, `notNull:false`).
+- `bundledSqliteReportsItsFtsBuild` PASSED: SQLite 3.46.0, `ENABLE_FTS3_PARENTHESIS=1`.
+
+**Findings for a real conversion**
+1. Divergence: the Android test asserts `"dozen* AND lawsuit*"` finds nothing (literal
+   `AND`). Bundled SQLite has enhanced FTS query syntax, so uppercase `AND` is an
+   operator and the query matches. The app is unaffected in practice
+   (`ArticleSearch.toMatchQuery` lowercases tokens and drops "and"/"or"), but a port
+   must not copy that assertion verbatim and should pin the syntax it relies on.
+2. `Migration.migrate(SQLiteConnection)` replaces `SupportSQLiteDatabase`; the DDL string
+   is unchanged. `@ConstructedBy` plus an `expect object` constructor is required.
+3. The bundled driver's package is `androidx.sqlite.driver.bundled`.
+4. Not tested: Android runtime with the bundled driver, a file-backed database across
+   restarts, concurrent access, or the other platforms' natives.
 
 ## Schema versions
 - Data model: **v2**, materialized in Room (`SourceEntity`, `ItemEntity`,

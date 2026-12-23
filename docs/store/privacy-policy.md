@@ -6,10 +6,13 @@
 > Astro copies verbatim, so no analytics script can reach it. Keep the two in sync
 > by hand.
 
-**Last updated: 22 December 2026**
+**Last updated: 23 December 2026**
 
-Nooz is a news reader for Android (package `dev.asystemofcells.nooz`), made by
-A System of Cells. This policy describes exactly what the app does with data.
+Nooz is a news reader made by A System of Cells: for Android (package
+`dev.asystemofcells.nooz`), and for iPhone, iPad, Ubuntu Touch and Linux. This policy
+describes exactly what the app does with data. It is written for the Android app; what
+is different in the others is in a section of its own,
+[below](#on-iphone-ipad-ubuntu-touch-and-linux).
 
 ## The short version
 
@@ -84,6 +87,63 @@ all of it.
 | `INTERNET` | To make the requests listed above. |
 | `ACCESS_NETWORK_STATE` | To avoid attempting a fetch while offline. |
 | `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, `FOREGROUND_SERVICE` | Added by Android's own background-work library, so the hourly fetch survives a restart and can finish. Nooz starts no foreground service. |
+
+## On iPhone, iPad, Ubuntu Touch and Linux
+
+These apps keep the same promises: no account, no advertising, no analytics, no tracking,
+no notifications, and no server of ours. They do less than the Android app, so less can
+leave the device. In place of the lists above:
+
+**While you use the app as it comes**, it asks for:
+
+- **Your sources**, when you open the app or come back to it after an hour or more, and
+  whenever you ask. Nothing is fetched while the app is closed.
+- **The articles you open**, from their publishers.
+- **Pictures** in those stories. You can turn them off in Settings.
+
+**Only if you switch it on or ask for it:**
+
+- **Keep for offline reading** fetches the text of the newest unread stories after each fetch.
+- **Today in History** fetches one page a day from Wikipedia.
+- **The dictionary** is downloaded once, from GitHub, when you tap Download. After that,
+  the words you look up are looked up on your device and are not recorded.
+- **Links** you open, and stories you share, leave Nooz for the app you choose.
+
+There is no translation dictionary, no Nooz Cast, no Nooz Flash, no GDELT, and no AI
+provider's key in these apps. **Offline** in Settings stops every request.
+
+**The neutral rewrite** exists only on iPhones and iPads with Apple Intelligence. It is
+Apple's own model, running on the device. The sentence is not sent anywhere.
+
+**What a request carries.** Your internet address, the languages your device is set to, and
+the name of what is asking. On iPhone and iPad that is "Nooz" with its version. On Ubuntu
+Touch and Linux it is the general "Mozilla/5.0" that the Qt toolkit sends for every app; only
+the request to Wikipedia says "Nooz", because Wikipedia asks programs to say who they are.
+Nooz adds no identifier of its own. On iPhone and iPad it refuses cookies. On Ubuntu Touch and
+Linux, Qt may keep a cookie that a site sets, and send it back to that site, until you close
+the app; none is written to disk.
+
+**What is stored, and where.** Your sources, settings, saved stories, the text of articles,
+the dictionary, and for each story the time you first opened it, which is what the Loom is
+drawn from. Stories you did not save are forgotten after 60 days, and that time with them.
+
+- On iPhone and iPad it is in the app's private storage, left out of iCloud and computer
+  backups, so it does not move to a new device: export your sources first. The system also
+  keeps recently shown pictures in the app's cache for a while. The widgets read one small
+  file with the newest headlines and today's counts.
+- On Ubuntu Touch it is in the app's private folder.
+- On Linux it is a folder in your home directory (`~/.local/share/nooz`), which other programs
+  running as you can read, as with any Linux app, and which your own backups may copy.
+
+You can export your sources as an OPML file. Deleting the app from an iPhone or iPad deletes
+all of it. On Linux and Ubuntu Touch the folder can outlive the app; delete it to be rid of it.
+
+**Permissions.** On iPhone, iPad and Linux Nooz asks for none. On Ubuntu Touch it has the
+network, and the system's Content Hub for sharing a story and for opening and writing OPML files.
+
+These apps write no crash report. If you allow it in your device's settings, Apple gives
+developers crash reports from people who use TestFlight or the App Store; that is Apple's, under
+Apple's terms.
 
 ## Children
 

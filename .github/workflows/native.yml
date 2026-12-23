@@ -1,0 +1,100 @@
+name: Native (Ubuntu Touch, Linux)
+
+# The native QML app in native/. Tests it on both Qt versions it has to run on,
+# builds the click and the .deb, and installs the .deb on three Ubuntu releases.
+# Nothing here signs, uploads to a store or makes a release: the packages are
+# workflow artifacts, kept a week.
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - 'native/**'
+      - 'web/js/topics*.js'
+      - 'web/js/articleBoilerplate.js'
+      - 'web/i18n/index.json'
+      - 'i18n/strings/**'
+      - 'core/model/src/main/**/Starters.kt'
+      - 'core/model/src/main/**/BiasLexicon.kt'
+      - 'core/data/src/test/**/ArticleExtractorTest.kt'
+      - '.github/workflows/native.yml'
+  pull_request:
+    paths:
+      - 'native/**'
+      - 'web/js/topics*.js'
+      - 'web/js/articleBoilerplate.js'
+      - 'web/i18n/index.json'
+      - 'i18n/strings/**'
+      - 'core/model/src/main/**/Starters.kt'
+      - 'core/model/src/main/**/BiasLexicon.kt'
+      - 'core/data/src/test/**/ArticleExtractorTest.kt'
+      - '.github/workflows/native.yml'
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # One job, so that one push waits for one runner. Every step after the staging
+  # runs even when an earlier one failed: each answers a question of its own.
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # The Ubuntu Touch community's own build image: Ubuntu 20.04, Qt 5.12, Lomiri.
+      LOMIRI: clickable/ci-20.04-amd64
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: '22'
+      - name: Stage what ships
+        run: bash native/scripts/stage.sh
+      - name: Feeds, articles, store, topics, languages, the bundle
+        run: node --test native/tests/*.test.mjs
+
+      - name: Linux, test on Qt 5.15 and build the .deb
+        if: success() || failure()
+        run: docker run --rm -v "$PWD:/work" -w /work ubuntu:22.04 bash native/linux/build.sh
+      - name: Linux, install the .deb on three releases and start it
+        if: success() || failure()
+        run: |
+          failed=0
+          for v in 22.04 24.04 26.04; do
+            docker run --rm -v "$PWD:/work" -w /work "ubuntu:$v" bash native/linux/install-check.sh || failed=1
+          done
+          exit "$failed"
+      # Off unless the repository variable NOOZ_SHOTS is 1, as in ios.yml.
+      - name: Pictures of the screens, as text, to look at from the log
+        if: (success() || failure()) && vars.NOOZ_SHOTS == '1'
+        run: |
+          shopt -s nullglob
+          for f in native/qml-tests/shots/*.png; do echo "SHOT $(basename "$f")"; base64 -w 1000 "$f"; echo "END"; done
+
+      - name: Ubuntu Touch, test on Qt 5.12
+        if: success() || failure()
+        run: docker run --rm -v "$PWD:/work" -w /work "$LOMIRI" bash native/qml-tests/run.sh
+      - name: Ubuntu Touch, start the click's own page inside Lomiri's MainView
+        if: success() || failure()
+        run: docker run --rm -v "$PWD:/work" -w /work "$LOMIRI" bash native/ubuntu-touch/smoke.sh
+      - name: Ubuntu Touch, build the click and have it reviewed
+        if: success() || failure()
+        # click-review ends with 3 for remarks and 2 for errors.
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work/native/build "$LOMIRI" bash -c '
+            click build click || exit 1
+            click-review ./*.click; status=$?
+            echo "click-review: $status"
+            [ "$status" -eq 0 ] || [ "$status" -eq 3 ]'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nooz-native-packages-unsigned
+          path: |
+            native/build/cmake/*.deb
+            native/build/*.click
+          if-no-files-found: error
+          retention-days: 7

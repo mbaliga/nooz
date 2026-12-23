@@ -410,7 +410,7 @@ The Apple column is now split: iPhone and iPad are judged apart. Where an app po
 
 ### Owner answers that apply here
 
-- **TestFlight (PT:D-AD, approved 2026-10-14):** "Approve PROPOSED-1 as drafted". Directive I-1 now carries an exception for crash reports that Apple collects on TestFlight and the App Store. The app does not transmit those reports and adds no crash-reporting or analytics SDK of its own, and its README, store listing and about/privacy page must name the exception. This supersedes any statement in the earlier section that TestFlight is not used until the exception is approved. Any repo-local no-telemetry rule here is a restatement that PT:D-AD does not amend; recording the exception there is for the owner.
+- **TestFlight (PT:D-BD, approved 2026-10-14):** "Approve PROPOSED-1 as drafted". Directive I-1 now carries an exception for crash reports that Apple collects on TestFlight and the App Store. The app does not transmit those reports and adds no crash-reporting or analytics SDK of its own, and its README, store listing and about/privacy page must name the exception. This supersedes any statement in the earlier section that TestFlight is not used until the exception is approved. Any repo-local no-telemetry rule here is a restatement that PT:D-BD does not amend; recording the exception there is for the owner.
 - **Mac mini timing (OQ-31, 2026-10-14):** "Use hosted macOS runners on public repos first, buy later". This repo is public, so hosted macOS runners are free for it; simulator builds, unit tests and unsigned archives are possible there when this repo's own sequencing allows. Its iPad work is sequenced after its 3-week Linux conversion and the Clavis recipe. The Mac mini stays chosen and not bought. Signing and a TestFlight upload need the Apple Developer Program, which the owner has not yet joined (owner action).
 - **Apple ids and signing:** Apple bundle ids use `com.asoc.<appname>` (OQ-25, in part; a NAMES.md row first, R11). Signing material is to live in GitHub environment secrets behind a required-approval gate (OQ-3, Apple half). The owner will enrol in the Apple Developer Program ("Not yet, I'll enrol"); until then every Apple build is a simulator or unsigned hosted build.
 - **Apple devices:** the owner has an iPad Pro M4, an Apple Pencil and an iPhone 12 mini; the Mac mini is not yet bought, and nothing is device-verified.
@@ -418,3 +418,13 @@ The Apple column is now split: iPhone and iPad are judged apart. Where an app po
 - **Skin contract (OQ-39, 2026-10-14):** proposed conformance level for this app: Level 1, cost class A (two surfaces: Kotlin tokens and web variables). The owner chose Tier 1 (palette) everywhere first and every app declaring its own level; the assistant chose JSON, not XML, after the owner asked for a check; the draft spec is Personal-Tracker `porting/skin-contract/SPEC-DRAFT.md`. This is a proposal, not decided for this app.
 
 When the owner confirms or changes the line, this repo's original cells above stay as the engineering detail; only the verdicts and re-costs in program section 5A.12 change.
+
+## Status update 2026-12-22: native apps on Ubuntu Touch, Linux, iPhone and iPad
+
+The web-view shells of 2026-11-17 are gone. In their place, one core (`native/src`: feeds, articles,
+topics, OPML, storage) runs under native screens: QML on Ubuntu Touch and Linux (`native/`), SwiftUI on
+iPhone and iPad (`apple/`). They cover the core loop: sources, the list, the article, search, saved
+stories, offline reading, reading settings and what flowed against what was read. They are not the
+whole Android app: `native/README.md` lists what they lack. Steps U1 to U4, L1 to L7 and I1 to I5 above
+(a shared Kotlin core) stay as the plan's other route and are not started. macOS and Windows are
+dropped by the owner. What each app has been proven to do, and by what, is in STATE.md D70 to D72.

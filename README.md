@@ -58,8 +58,9 @@ pass (adversarially reviewed and fixed) plus F-Droid/Play metadata skeleton
 and screenshot script done, with baseline profiles logged as a deliberate,
 undone gap (no device/emulator available to generate or verify one).
 
-Multi-platform porting (Ubuntu Touch, Linux, iOS/iPadOS, macOS, Windows) is planned,
-not built: see [`PORTING_PLAN.md`](PORTING_PLAN.md).
+Native apps for Ubuntu Touch and Linux ([`native/`](native/README.md)) and for iPhone and iPad
+([`apple/`](apple/README.md)) cover the core loop: sources, the list, the article, search, saved
+stories and offline reading. They build and are tested in CI and have not been used on a device.
 
 ## Licence
 

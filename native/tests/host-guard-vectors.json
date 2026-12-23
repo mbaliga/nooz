@@ -1,0 +1,29 @@
+{
+  "_comment": "Host names, and whether an address with that host is refused as being inside a private network. Held to by native/src/net.mjs and by the web reader's own two server functions (web/api/feed.js, web/api/article.js). A name that only resolves to such an address is not caught by any of them.",
+  "cases": [
+    { "host": "localhost", "blocked": true },
+    { "host": "LOCALHOST", "blocked": true },
+    { "host": "127.0.0.1", "blocked": true },
+    { "host": "127.8.9.10", "blocked": true },
+    { "host": "10.0.0.1", "blocked": true },
+    { "host": "0.0.0.0", "blocked": true },
+    { "host": "172.16.0.1", "blocked": true },
+    { "host": "172.31.255.255", "blocked": true },
+    { "host": "172.15.0.1", "blocked": false },
+    { "host": "172.32.0.1", "blocked": false },
+    { "host": "192.168.1.1", "blocked": true },
+    { "host": "192.169.1.1", "blocked": false },
+    { "host": "169.254.169.254", "blocked": true },
+    { "host": "169.255.0.1", "blocked": false },
+    { "host": "8.8.8.8", "blocked": false },
+    { "host": "::1", "blocked": true },
+    { "host": "fe80::1", "blocked": true },
+    { "host": "fc00::1", "blocked": true },
+    { "host": "fd12:3456::1", "blocked": true },
+    { "host": "example.com", "blocked": false },
+    { "host": "feeds.bbci.co.uk", "blocked": false },
+    { "host": "news.ycombinator.com", "blocked": false },
+    { "host": "fcbarcelona.com", "blocked": false },
+    { "host": "fdic.gov", "blocked": false }
+  ]
+}
