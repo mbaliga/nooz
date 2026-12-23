@@ -5,6 +5,9 @@ struct NoozApp: App {
     @StateObject private var model = Model()
     @Environment(\.scenePhase) private var phase
 
+    // Pictures come through the system's shared session, which would otherwise keep a site's cookies.
+    init() { HTTPCookieStorage.shared.cookieAcceptPolicy = .never }
+
     var body: some Scene {
         WindowGroup {
             Group {

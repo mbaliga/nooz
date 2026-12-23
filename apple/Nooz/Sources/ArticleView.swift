@@ -13,19 +13,26 @@ struct ArticleView: View {
     @State private var loading = true
     @State private var minutes = 0
     @State private var typography = false
+    @State private var marks: [Mark] = []
+    @State private var question: Question?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(byline).font(.hyle(13, relativeTo: .footnote)).foregroundStyle(.secondary)
-                Text(story.title).font(.hyle(28, bold: true, relativeTo: .title)).accessibilityAddTraits(.isHeader)
+                Text(story.title).font(.headline(32)).accessibilityAddTraits(.isHeader)
                 if !story.author.isEmpty { Text(story.author).font(.hyle(14, relativeTo: .subheadline)).foregroundStyle(.secondary) }
                 if model.shows(story.image) { Picture(address: story.image).frame(maxWidth: .infinity).frame(height: 240).clipped() }
+                if model.lens, !loading, !paragraphs.isEmpty { count }
                 if loading {
                     HStack { ProgressView(); Text(model.tr("reader_fetching")).foregroundStyle(.secondary) }
                 } else {
-                    ForEach(Array((paragraphs.isEmpty ? [story.summary] : paragraphs).enumerated()), id: \.offset) { _, paragraph in
-                        Text(verbatim: paragraph).font(model.readingFont(18)).lineSpacing(7 * model.textScale).textSelection(.enabled)
+                    ForEach(Array((paragraphs.isEmpty ? [story.summary] : paragraphs).enumerated()), id: \.offset) { index, paragraph in
+                        Passage(text: paragraph, marks: model.lens ? marks.filter { $0.paragraph == index } : [], font: model.readingFace(18), spacing: 7 * model.textScale,
+                                define: model.dictionary?.id.isEmpty == false ? { model.tr("lens_define_word", $0) } : nil,
+                                press: { question = .mark($0) }, look: { question = .word($0) }, describe: { $0.text + ". " + model.tr("lens_" + $0.category) })
+                            .id("\(index) \(typeSize)")
                     }
                     if paragraphs.isEmpty {
                         Text(model.tr(model.offline ? "offline_no_text" : "reader_no_text_here")).font(.hyle(15)).foregroundStyle(.secondary)
@@ -55,6 +62,8 @@ struct ArticleView: View {
                     ShareLink(item: link, subject: Text(story.title)) { Label(model.tr("reader_share_item"), systemImage: "square.and.arrow.up") }
                     Button(model.tr("reader_open_in_browser"), systemImage: "safari") { openURL(link) }
                 }
+                Button(model.tr("reader_lens_toggle"), systemImage: model.lens ? "eye.fill" : "eye") { model.set(lens: !model.lens) }
+                    .accessibilityAddTraits(model.lens ? .isSelected : [])
                 Button(model.tr("reading_typography"), systemImage: "textformat.size") { typography.toggle() }
                     .popover(isPresented: $typography) { Form { Typography() }.environmentObject(model).frame(minWidth: 320, minHeight: 420) }
             }
@@ -63,8 +72,24 @@ struct ArticleView: View {
             await model.markRead(story)
             paragraphs = await model.text(of: story)
             minutes = await model.minutes(paragraphs)
+            marks = await model.marks(in: paragraphs)
             loading = false
         }
+        .onChange(of: model.lensOff) { _ in Task { marks = await model.marks(in: paragraphs) } }
+        .onChange(of: model.lensOwn) { _ in Task { marks = await model.marks(in: paragraphs) } }
+        .sheet(item: $question) { AnswerView(question: $0, marks: marks, paragraphs: paragraphs).environmentObject(model) }
+    }
+
+    /// How many marks there are, and a way to each of them that needs no aim.
+    private var count: some View {
+        Button { question = .marks } label: {
+            HStack(spacing: 8) {
+                Color(uiColor: Model.mark).frame(width: 18, height: 2)
+                Text(marks.isEmpty ? model.tr("lens_count_none") : model.tr(marks.count == 1 ? "lens_count_one" : "lens_count_many", marks.count)).font(.hyle(14, relativeTo: .subheadline)).foregroundStyle(.secondary)
+            }
+            .frame(minHeight: 36)
+        }
+        .buttonStyle(.plain).disabled(marks.isEmpty)
     }
 
     private var link: URL? { story.link.isEmpty ? nil : URL(string: story.link) }

@@ -13,6 +13,9 @@ final class Model: ObservableObject {
     @Published private(set) var sources: [Source] = []
     @Published private(set) var starters: [Source] = []
     @Published private(set) var today: [Flow] = []
+    @Published private(set) var front: FrontPage?
+    /// How many columns the front page has room for, which decides what goes on it.
+    @Published var frontColumns = 1 { didSet { if frontColumns != oldValue { Task { await setFront() } } } }
     @Published private(set) var topics: [String] = []
     @Published private(set) var held = 0
 
@@ -33,6 +36,18 @@ final class Model: ObservableObject {
     @Published private(set) var images = true
     @Published private(set) var offline = false
     @Published private(set) var keepOffline = 0
+    @Published private(set) var lens = false
+    @Published private(set) var lensOff: Set<String> = []
+    @Published private(set) var lensOwn: [String] = []
+    @Published private(set) var lexicon: [TermList] = []
+    @Published private(set) var dictionary: DictionaryState?
+    /// Nil when no dictionary is being downloaded; else how much of it has been put away.
+    @Published private(set) var wordsLanded: Double?
+    @Published private(set) var showsHistory = false
+    @Published private(set) var history: [HistoryEvent] = []
+    @Published private(set) var historyFailed = false
+    @Published private(set) var historyCredit: Credit?
+    @Published private(set) var ease: [[Double]] = []
     @Published private(set) var language = ""
     @Published private(set) var languages: [Language] = []
     @Published private(set) var rightToLeft = false
@@ -47,7 +62,11 @@ final class Model: ObservableObject {
             var engine = try Engine(path: folder.appendingPathComponent("nooz.sqlite").path)
             #if DEBUG
             // The interface tests bring their own news, so that they do not depend on anyone's site.
-            if ProcessInfo.processInfo.arguments.contains("-fixtures") { engine = try Engine(path: ":memory:", network: Fixtures()) }
+            if ProcessInfo.processInfo.arguments.contains("-fixtures") {
+                engine = try Engine(path: ":memory:", network: Fixtures())
+                try await engine.tell("set", "todayInHistory", true)
+                if ProcessInfo.processInfo.arguments.contains("-dark") { try await engine.tell("set", "theme", "dark") }
+            }
             #endif
             self.engine = engine
             theme = try await engine.call("setting", "theme", "system")
@@ -57,12 +76,20 @@ final class Model: ObservableObject {
             offline = try await engine.call("setting", "offline", false)
             keepOffline = try await engine.call("setting", "keepOffline", 0)
             language = try await engine.call("setting", "language", "")
+            lens = try await engine.call("setting", "lens", false)
+            showsHistory = try await engine.call("setting", "todayInHistory", false)
+            lexicon = try await engine.call("lexicon")
+            dictionary = try await engine.call("dictionary")
+            historyCredit = try await engine.call("historyCredit")
+            ease = try await engine.call("ease")
             languages = try await engine.call("locales")
+            await loadTerms()
             starters = try await engine.call("starters")
             try await loadWords()
             await load()
             ready = true
             await refreshIfStale()
+            await loadHistory()
         } catch {
             failure = "Nooz could not open its own data: \(error)"
         }
@@ -70,11 +97,13 @@ final class Model: ObservableObject {
 
     // MARK: words
 
+    private var tag = "en"
     private func loadWords() async throws {
         guard let engine else { return }
         var tag = language
         if tag.isEmpty { tag = try await engine.call("match", Locale.preferredLanguages.first ?? "en") }
         let chosen = tag
+        self.tag = chosen
         words = try await engine.call("words", chosen)
         rightToLeft = languages.contains { $0.tag == chosen && $0.dir == "rtl" }
     }
@@ -119,8 +148,20 @@ final class Model: ObservableObject {
         } catch {
             notice = "\(error)"
         }
+        await setFront()
     }
 
+    private func setFront() async {
+        front = try? await engine?.call("front", images && !offline, frontColumns == 2 ? 2 : 3, frontColumns)
+    }
+
+    /// Offline, fetching, or what a fetch could not get, when there is any of that to say.
+    var status: String? {
+        if offline { return tr("offline_on") }
+        if refreshing { return tr("list_fetching") }
+        if let last = lastResult, last.failed > 0 { return tr("fetch_some_failed", last.failed, last.tried) }
+        return nil
+    }
     func clearFilter() { query = ""; topic = ""; unreadOnly = false }
 
     func refreshIfStale() async {
@@ -145,6 +186,7 @@ final class Model: ObservableObject {
         }
         refreshing = false
         await load()
+        await loadHistory()
         await keepText()
     }
 
@@ -165,6 +207,7 @@ final class Model: ObservableObject {
         try? await engine?.tell("markRead", story.id)
         // Marked where it stands: under "Unread" the row would otherwise go while its story is open.
         for i in stories.indices where stories[i].id == story.id { stories[i].read = true }
+        await setFront()
         if let engine, let day: [Flow] = try? await engine.call("flow", 1) { today = day }
     }
     func isSaved(_ story: Story) -> Bool { saved.contains { $0.id == story.id } }
@@ -172,9 +215,68 @@ final class Model: ObservableObject {
         try? await engine?.tell("setSaved", story.id, !isSaved(story))
         await load()
     }
-    func flow(days: Int) async -> [Flow] {
+
+    // MARK: the Loom
+
+    func loom(span: Int, back: Int, order: String) async -> Loom? { try? await engine?.call("loom", span, back, order, tag) }
+    func topic(in woven: Woven, x: Double, y: Double) async -> String {
+        guard let engine, let data = try? JSONEncoder().encode(woven), let plain = try? JSONSerialization.jsonObject(with: data) else { return "" }
+        return (try? await engine.call("topicAt", plain, x, y)) ?? ""
+    }
+
+    // MARK: the lens
+
+    func marks(in paragraphs: [String]) async -> [Mark] {
         guard let engine else { return [] }
-        return (try? await engine.call("flow", days)) ?? []
+        return (try? await engine.call("marks", paragraphs)) ?? []
+    }
+    func set(lens value: Bool) { lens = value; put("lens", value) }
+    private func loadTerms() async {
+        guard let engine else { return }
+        lensOff = Set((try? await engine.call("setting", "lensOff", [String]()) as [String]) ?? [])
+        lensOwn = (try? await engine.call("setting", "lensOwn", [String]())) ?? []
+    }
+    func silence(_ term: String, _ silent: Bool) async { try? await engine?.tell("silence", term, silent); await loadTerms() }
+    func addTerm(_ term: String) async { try? await engine?.tell("addTerm", term); await loadTerms() }
+    func removeTerm(_ term: String) async { try? await engine?.tell("removeTerm", term); await loadTerms() }
+    /// The sentence a mark is in, and a plainer one from the device's own model. Nil when there is none that can be trusted.
+    func rewrite(_ mark: Mark, in paragraph: String) async -> (from: String, to: String?)? {
+        guard let engine, let sentence: Sentence = try? await engine.call("sentence", paragraph, mark.start, mark.end) else { return nil }
+        guard let to = await Neutral.rewrite(sentence.text, phrase: mark.text), to != sentence.text,
+              let verdict: Verdict = try? await engine.call("checkRewrite", sentence.text, to), verdict.accepted else { return (sentence.text, nil) }
+        return (sentence.text, to)
+    }
+
+    // MARK: the dictionary
+
+    func define(_ word: String) async -> Meaning? {
+        guard let engine else { return nil }
+        return try? await engine.call("define", word)
+    }
+    func getDictionary() async {
+        guard let engine, wordsLanded == nil else { return }
+        guard !offline else { notice = tr("offline_on"); return }
+        wordsLanded = 0
+        let problem: String? = try? await engine.errand("getDictionary", progress: { p in
+            Task { @MainActor in if self.wordsLanded != nil { self.wordsLanded = Double(p.landed) / Double(max(1, p.total)) } }
+        })
+        wordsLanded = nil
+        dictionary = try? await engine.call("dictionary")
+        notice = problem?.isEmpty == true ? tr("settings_downloaded") : tr(problem ?? "net_unreachable")
+    }
+    func removeDictionary() async {
+        try? await engine?.tell("removeDictionary")
+        dictionary = try? await engine?.call("dictionary")
+    }
+
+    // MARK: Today in History
+
+    func set(history value: Bool) { showsHistory = value; put("todayInHistory", value); Task { await loadHistory() } }
+    func loadHistory() async {
+        guard let engine, showsHistory else { history = []; historyFailed = false; return }
+        let answer: HistoryAnswer? = try? await engine.errand("history")
+        history = answer?.events ?? []
+        historyFailed = answer?.events == nil && !offline
     }
 
     // MARK: sources
@@ -217,7 +319,7 @@ final class Model: ObservableObject {
     func set(theme value: String) { theme = value; put("theme", value) }
     func set(font value: String) { font = value; put("font", value) }
     func set(textScale value: Double) { textScale = value; put("textScale", value) }
-    func set(images value: Bool) { images = value; put("images", value) }
+    func set(images value: Bool) { images = value; put("images", value); Task { await setFront() } }
     func set(offline value: Bool) {
         offline = value
         put("offline", value)
@@ -237,6 +339,11 @@ final class Model: ObservableObject {
 
     /// The article's face, growing with the reader's own text size as well as Nooz's.
     func readingFont(_ size: Double) -> Font { .custom(["serif": "PTSerif-Regular", "print": "HylePrintRegular"][font] ?? "HyleGroteskClassicRegular", size: size * textScale, relativeTo: .body) }
+    /// The same for UIKit, which grows it by the same measure.
+    func readingFace(_ size: Double) -> UIFont {
+        let name = ["serif": "PTSerif-Regular", "print": "HylePrintRegular"][font] ?? "HyleGroteskClassicRegular"
+        return UIFontMetrics(forTextStyle: .body).scaledFont(for: UIFont(name: name, size: size * textScale) ?? .systemFont(ofSize: size * textScale))
+    }
     var field: Color {
         switch theme {
         case "white": return Color(rgb: 0xFFFFFF)
@@ -245,6 +352,8 @@ final class Model: ObservableObject {
         default: return Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(rgb: 0x121212) : UIColor(rgb: 0xF7F6F3) })
         }
     }
+    /// The lens's line: Android's muted red, and a lighter one where that would sink into the dark.
+    static let mark = UIColor { $0.userInterfaceStyle == .dark ? UIColor(rgb: 0xE0705C) : UIColor(rgb: 0xC0442F) }
     static func color(_ topic: String) -> Color {
         // The Android app's TopicPalette, chosen to stay apart for colour-blind readers.
         let colors: [String: UInt32] = ["politics": 0xDDCC77, "conflict": 0x882255, "business": 0x88CCEE, "tech": 0x332288, "science": 0x44AA99,
@@ -260,5 +369,7 @@ extension UIColor {
 }
 extension Color { init(rgb: UInt32) { self.init(UIColor(rgb: rgb)) } }
 extension Font {
+    /// The headline face, Hyle Print, as on Android's Stand and at the head of an article.
+    static func headline(_ size: Double) -> Font { .custom("HylePrintRegular", size: size, relativeTo: size > 24 ? .title : .headline) }
     static func hyle(_ size: Double, bold: Bool = false, relativeTo style: Font.TextStyle = .body) -> Font { .custom(bold ? "HyleGroteskClassicBold" : "HyleGroteskClassicRegular", size: size, relativeTo: style) }
 }

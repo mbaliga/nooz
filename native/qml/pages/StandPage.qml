@@ -2,7 +2,8 @@ import QtQuick 2.12
 import QtQuick.Controls 2.12
 import "../parts"
 
-// The first page: what flowed in, newest first, with ways to narrow it.
+// The first page: the day's paper, or everything that flowed in, newest first, with
+// ways to narrow it. Which of the two is remembered.
 FocusScope {
     id: stand
     property bool searching: false
@@ -14,9 +15,13 @@ FocusScope {
     property int sourceCount: 0
     readonly property alias count: stories.count
     readonly property bool filtered: topic !== "" || unreadOnly || query !== ""
+    readonly property bool listed: app.session.pref("view", "front") === "list"
+    /** True while the front page is what is shown. */
+    readonly property bool fronted: !listed && !filtered && !searching && held > 0
 
     function search() { searching = true; field.forceActiveFocus() }
-    function endSearch() { searching = false; field.text = ""; list.forceActiveFocus() }
+    function endSearch() { searching = false; settle.stop(); field.text = ""; query = ""; settleFocus() }
+    function settleFocus() { if (fronted) front.forceActiveFocus(); else list.forceActiveFocus() }
     function clearFilter() { topic = ""; unreadOnly = false; endSearch() }
     function back() {
         if (searching) { endSearch(); return true }
@@ -24,10 +29,15 @@ FocusScope {
         return false
     }
 
+    onFrontedChanged: if (activeFocus && !searching) settleFocus()
     onQueryChanged: load()
     onTopicChanged: load()
     onUnreadOnlyChanged: load()
-    Connections { target: app.session; onChanged: stand.load() }
+    Connections {
+        target: app.session
+        onChanged: stand.load()
+        onPrefsChanged: stand.setFront()
+    }
 
     ListModel { id: stories }
     function row(s) {
@@ -44,6 +54,19 @@ FocusScope {
         present = app.session.topics.map(function (t) { return t.key }).filter(function (k) { return seen[k] })
         held = app.session.storyCount()
         sourceCount = app.session.sources().length
+        setFront()
+    }
+    function setFront() {
+        if (!app.session.store) return
+        // A first fetch fills the page as it goes; a later one waits, and so does one whose page is being read.
+        if (app.session.refreshing && front.front !== null && (front.whole || front.contentY > 0)) return
+        front.whole = !app.session.refreshing
+        front.front = app.session.frontPage(front.columns === 2 ? 2 : 3)
+    }
+    function frontIds() {
+        var f = front.front
+        if (!f) return []
+        return [f.lead].concat(f.seconds, f.sections.reduce(function (all, s) { return all.concat(s.stories) }, [])).map(function (s) { return s.id })
     }
     function ids() { var out = []; for (var i = 0; i < stories.count; i++) out.push(stories.get(i).storyId); return out }
     function open(index) {
@@ -57,12 +80,24 @@ FocusScope {
         anchors { top: parent.top; left: parent.left; right: parent.right }
         height: theme.dp(64)
         Column {
-            anchors { left: parent.left; leftMargin: theme.dp(16); verticalCenter: parent.verticalCenter }
-            Text { text: "Nooz"; color: theme.ink; font { family: theme.wordmark; pixelSize: theme.dp(28) } Accessible.role: Accessible.Heading; Accessible.name: "Nooz" }
-            Words { text: app.date(app.session.now(), "dddd, d MMMM"); size: 11; dim: true }
+            anchors { left: parent.left; leftMargin: stand.fronted ? front.margin : theme.dp(16); verticalCenter: parent.verticalCenter }
+            Text { text: "Nooz"; color: theme.ink; font { family: theme.wordmark; pixelSize: theme.dp(stand.fronted ? 34 : 28) } Accessible.role: Accessible.Heading; Accessible.name: "Nooz" }
+            Words { visible: !stand.fronted; text: app.date(app.session.now(), "dddd, d MMMM"); size: 11; dim: true }
         }
         Row {
-            anchors { right: parent.right; rightMargin: theme.dp(4); verticalCenter: parent.verticalCenter }
+            anchors { right: parent.right; rightMargin: (stand.fronted ? front.margin : theme.dp(16)) - theme.dp(12); verticalCenter: parent.verticalCenter }
+            IconButton {
+                objectName: "viewButton"
+                visible: stand.held > 0
+                icon: stand.fronted ? "list" : "paper"
+                label: app.tr(stand.fronted ? "front_all" : "front_page")
+                onClicked: {
+                    var list_ = stand.fronted
+                    stand.clearFilter()
+                    app.session.setPref("view", list_ ? "list" : "front")
+                    stand.settleFocus()
+                }
+            }
             IconButton { objectName: "searchButton"; icon: "search"; label: app.tr("list_search"); onClicked: stand.searching ? stand.endSearch() : stand.search() }
             IconButton { objectName: "savedButton"; icon: "saved"; label: app.tr("saved_title"); onClicked: app.openSaved() }
             IconButton { objectName: "sourcesButton"; icon: "sources"; label: app.tr("list_open_sources"); onClicked: app.openSources() }
@@ -97,9 +132,30 @@ FocusScope {
         width: app.session.total ? parent.width * app.session.landed / app.session.total : 0
     }
 
+    FrontPage {
+        id: front
+        objectName: "front"
+        anchors { top: searchRow.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
+        property bool whole: false       // made from a fetch that has ended
+        readonly property real margin: Math.round((width - inner) / 2)
+        visible: stand.fronted
+        enabled: visible
+        activeFocusOnTab: true
+        flow: bar.flow
+        sourceCount: stand.sourceCount
+        history: app.session.history
+        historyError: app.session.historyError
+        onColumnsChanged: stand.setFront()
+        onTopicChosen: { stand.topic = topic; list.positionViewAtBeginning() }
+        onAllChosen: { app.session.setPref("view", "list"); list.positionViewAtBeginning(); list.forceActiveFocus() }
+        onRetryHistory: app.session.askHistory()
+    }
+
     ListView {
         id: list
         objectName: "stories"
+        visible: !stand.fronted
+        enabled: visible
         anchors { top: controls.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
         clip: true
         focus: true
@@ -135,10 +191,11 @@ FocusScope {
 
     Words {
         anchors { horizontalCenter: list.horizontalCenter; top: list.top; topMargin: theme.dp(8) }
-        visible: list.dragging && list.verticalOvershoot < -theme.dp(30) && !app.session.offline
+        readonly property var held: stand.fronted ? front : list
+        visible: held.dragging && held.verticalOvershoot < -theme.dp(30) && !app.session.offline
         size: 12
         dim: true
-        text: app.tr(list.pulled ? "pull_release" : "pull_more")
+        text: app.tr(held.pulled ? "pull_release" : "pull_more")
     }
 
     QtObject { id: bar; property var flow: [] }
@@ -148,8 +205,8 @@ FocusScope {
         id: controls
         objectName: "controls"
         anchors { top: searchRow.bottom; left: parent.left; right: parent.right }
-        visible: stand.held > 0
-        height: stand.held > 0 ? band.height : 0
+        visible: stand.held > 0 && !stand.fronted
+        height: visible ? band.height : 0
         Column {
             id: band
             width: parent.width
@@ -171,17 +228,7 @@ FocusScope {
                     }
                 }
             }
-            Words {
-                x: theme.dp(16)
-                width: parent.width - theme.dp(32)
-                visible: text !== ""
-                bottomPadding: theme.dp(8)
-                size: 13
-                dim: true
-                text: app.session.offline ? app.tr("offline_on")
-                    : app.session.refreshing ? app.tr("list_fetching")
-                    : app.session.lastResult && app.session.lastResult.failed ? app.tr("fetch_some_failed", [app.session.lastResult.failed, app.session.lastResult.tried]) : ""
-            }
+            Status { x: theme.dp(16); width: parent.width - theme.dp(32) }
         }
     }
 
@@ -217,6 +264,6 @@ FocusScope {
         TextButton { anchors.horizontalCenter: parent.horizontalCenter; visible: empty.state_ === "offline"; label: app.tr("offline_turn_off"); onClicked: { app.session.setPref("offline", false); app.session.refresh() } }
     }
 
-    Shortcut { sequence: "J"; enabled: stand.enabled && !app.typing; onActivated: list.currentIndex = Math.min(stories.count - 1, list.currentIndex + 1) }
-    Shortcut { sequence: "K"; enabled: stand.enabled && !app.typing; onActivated: list.currentIndex = Math.max(0, list.currentIndex - 1) }
+    Shortcut { sequence: "J"; enabled: stand.enabled && !stand.fronted && !app.typing; onActivated: list.currentIndex = Math.min(stories.count - 1, list.currentIndex + 1) }
+    Shortcut { sequence: "K"; enabled: stand.enabled && !stand.fronted && !app.typing; onActivated: list.currentIndex = Math.max(0, list.currentIndex - 1) }
 }

@@ -24,8 +24,15 @@ public final class Engine: @unchecked Sendable {
     private func start() throws {
         let database = self.database
         let sql: @convention(block) (String, String) -> String = { database.run($0, $1) }
-        let get: @convention(block) (Int, String, String, Double, Int) -> Void = { [weak self] id, url, kind, milliseconds, limit in
-            self?.fetch(id, url, feed: kind == "feed", timeout: milliseconds / 1000, limit: limit)
+        let get: @convention(block) (Int, String, String, String, Double, Int) -> Void = { [weak self] id, url, accept, agent, milliseconds, limit in
+            self?.fetch(id, Ask(url: url, accept: accept, agent: agent, timeout: milliseconds / 1000, limit: limit))
+        }
+        let later: @convention(block) () -> Void = { [weak self] in
+            guard let self else { return }
+            self.queue.async {
+                _ = self.context.objectForKeyedSubscript("carryOn")?.call(withArguments: [])
+                self.context.exception = nil
+            }
         }
         let done: @convention(block) (Int, String) -> Void = { [weak self] token, json in
             self?.errands.removeValue(forKey: token)?.done(.success(json))
@@ -35,6 +42,7 @@ public final class Engine: @unchecked Sendable {
         context.setObject(get, forKeyedSubscript: "__get" as NSString)
         context.setObject(done, forKeyedSubscript: "__done" as NSString)
         context.setObject(progress, forKeyedSubscript: "__progress" as NSString)
+        context.setObject(later, forKeyedSubscript: "__later" as NSString)
 
         for name in ["nooz", "bridge"] {
             guard let url = Bundle.module.url(forResource: name, withExtension: "js") ?? Bundle.module.url(forResource: name, withExtension: "js", subdirectory: "Resources"),
@@ -53,12 +61,12 @@ public final class Engine: @unchecked Sendable {
         throw EngineError("\(exception)")
     }
 
-    private func fetch(_ id: Int, _ url: String, feed: Bool, timeout: TimeInterval, limit: Int) {
+    private func fetch(_ id: Int, _ ask: Ask) {
         let refused = offline
         let network = self.network
         Task {
             // Offline means that nothing is asked for, whoever asks.
-            let reply = refused ? Reply(status: 0, body: "", url: url) : await network.get(url, feed: feed, timeout: timeout, limit: limit)
+            let reply = refused ? Reply(status: 0, body: "", url: ask.url) : await network.get(ask)
             self.queue.async {
                 _ = self.context.objectForKeyedSubscript("answered")?.call(withArguments: [id, reply.status, reply.body, reply.url])
                 self.context.exception = nil

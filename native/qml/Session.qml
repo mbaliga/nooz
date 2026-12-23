@@ -38,9 +38,10 @@ Item {
         store = Core.Nooz.createStore(LocalStorage.openDatabaseSync(databaseName, "", "Nooz", 50000000))
         fetcher = Core.Nooz.createFetcher(get, store, now, offload)
         var loaded = {}
-        var keys = ["theme", "font", "textScale", "images", "offline", "keepOffline", "language", "lastRefresh"]
+        var keys = ["theme", "font", "textScale", "images", "offline", "keepOffline", "language", "lastRefresh", "view", "lens", "lensOff", "lensOwn", "todayInHistory", "dictionary"]
         keys.forEach(function (k) { var v = store.setting(k, undefined); if (v !== undefined) loaded[k] = v })
         prefs = loaded
+        askHistory()
         worker.sendMessage({ id: 0, job: { kind: "discover", body: "", url: "" } })
         changed()
         refreshIfStale()
@@ -82,9 +83,9 @@ Item {
             }
         }
         xhr.open("GET", url)
-        xhr.setRequestHeader("Accept", options.kind === "feed"
-            ? "application/rss+xml, application/atom+xml, application/feed+json, application/xml;q=0.9, text/html;q=0.8, */*;q=0.5"
-            : "text/html, application/xhtml+xml, */*;q=0.5")
+        if (options.accept) xhr.setRequestHeader("Accept", options.accept)
+        // Qt keeps "User-Agent" for itself, so this is the header Wikimedia reads instead.
+        if (options.agent) xhr.setRequestHeader("Api-User-Agent", options.agent)
         xhr.send()
     }
     Component { id: deadline; Timer { running: true; repeat: false } }
@@ -138,6 +139,9 @@ Item {
     function story(id) { return store ? store.story(id) : null }
     function storyCount() { return store ? store.count() : 0 }
     function saved() { return store ? store.saved() : [] }
+    /** The front page, set for so many stories under the lead. Null when there is nothing on the device. */
+    function frontPage(seconds) { return Core.Nooz.frontPage(stories({ limit: 400 }), { pictures: pref("images", true) && !offline, seconds: seconds }) }
+    function inColumns(sections, count) { return Core.Nooz.inColumns(sections, count) }
     function flow(from, until) { return store ? store.flow(from, until) : [] }
     function today() { return Core.Nooz.dayStart(now()) }
     function markRead(id) { store.markRead(id, now()); changed() }
@@ -147,6 +151,64 @@ Item {
     function minutes(paragraphs) { return Core.Nooz.readingMinutes(paragraphs) }
     function ago(then) { return Core.Nooz.ago(then, now()) }
     function canOpen(link) { return Core.Nooz.checkTarget(link).ok }
+
+    // ---- the Loom
+    function loom(span, back, order) { return store.loom(now(), span, back, order) }
+    function spoken(woven, sources) { return Core.Nooz.spoken(function (key, args) { return i18n.text(language, key, args) }, woven, sources) }
+    function topicAt(woven, x, y) { return Core.Nooz.topicAt(woven, x, y) }
+    function compact(count) { return Core.Nooz.compact(count) }
+    readonly property var ease: Core.Nooz.EASE
+
+    // ---- the lens
+    readonly property bool lens: pref("lens", false)
+    readonly property var lexicon: Core.Nooz.LEXICON
+    function marks(paragraphs) { return Core.Nooz.marksIn(paragraphs, { off: pref("lensOff", []), own: pref("lensOwn", []) }) }
+    function silence(term, silent) {
+        var off = pref("lensOff", []).filter(function (t) { return t !== term })
+        setPref("lensOff", silent ? off.concat([term]) : off)
+    }
+    function addTerm(term) { setPref("lensOwn", Core.Nooz.tidyTerms(pref("lensOwn", []).concat([term]))) }
+    function removeTerm(term) { setPref("lensOwn", pref("lensOwn", []).filter(function (t) { return t !== term })) }
+
+    // ---- the dictionary
+    readonly property var dictionary: Core.Nooz.DICTIONARY
+    readonly property bool hasDictionary: pref("dictionary", "") !== ""
+    /** Below 0 when nothing is being downloaded; else how much of it has been put away. */
+    property real wordsLanded: -1
+    function wordAt(text, at) { return Core.Nooz.wordAt(text, at) }
+    /** { word, senses }, or null when the dictionary has nothing for it. */
+    function define(word) {
+        var found = store.define(word)
+        return found ? { word: found.word, senses: Core.Nooz.parseMeaning(found.meaning) } : null
+    }
+    function getDictionary(done) {
+        if (wordsLanded >= 0) return
+        if (offline) { done("offline_on"); return }
+        wordsLanded = 0
+        fetcher.dictionary(function (fn) { soon.next = fn; soon.start() }, function (n, of) { if (session) wordsLanded = n / of }, function (error) {
+            if (!session) return
+            wordsLanded = -1
+            setPref("dictionary", store.setting("dictionary", ""))
+            done(error)
+        })
+    }
+    function removeDictionary() { setPref("dictionary", ""); store.forgetWords() }
+    // Between two slices the screen gets to draw.
+    Timer { id: soon; property var next; interval: 1; onTriggered: { var fn = next; next = null; fn() } }
+
+    // ---- Today in History
+    property var history: []
+    property string historyError: ""
+    readonly property string historyCredit: Core.Nooz.HISTORY_CREDIT
+    readonly property string historyPage: Core.Nooz.HISTORY_PAGE
+    function askHistory() {
+        if (!pref("todayInHistory", false)) { history = []; historyError = ""; return }
+        fetcher.history(function (r) {
+            if (!session || !pref("todayInHistory", false)) return
+            history = r.events || []
+            historyError = r.error && !offline ? r.error : ""
+        })
+    }
 
     function refresh() {
         if (refreshing || offline || !store || !store.sources().length) return
@@ -160,6 +222,7 @@ Item {
             if (result.failed < result.tried) setPref("lastRefresh", now())
             changed()
             keepText()
+            askHistory()
         })
     }
     /** On opening the app, and on coming back to it after an hour or more. */

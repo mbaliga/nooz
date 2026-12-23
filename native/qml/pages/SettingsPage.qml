@@ -27,6 +27,38 @@ FocusScope {
             Toggle { label: app.tr("settings_show_feed_images"); checked: app.session.pref("images", true); onClicked: app.session.setPref("images", !checked) }
             Toggle { objectName: "offlineToggle"; label: app.tr("reading_offline"); body: app.tr("offline_body"); checked: app.session.offline; onClicked: app.session.setPref("offline", !checked) }
 
+            Toggle { objectName: "lensToggle"; label: app.tr("settings_highlight_loaded"); body: app.tr("settings_highlight_loaded_body"); checked: app.session.lens; onClicked: app.session.setPref("lens", !checked) }
+            TextButton { objectName: "wordList"; label: app.tr("settings_word_list"); onClicked: app.openWords() }
+            Toggle {
+                objectName: "historyToggle"
+                label: app.tr("settings_today_in_history")
+                body: app.tr("settings_today_in_history_body")
+                checked: app.session.pref("todayInHistory", false)
+                onClicked: { app.session.setPref("todayInHistory", !checked); app.session.askHistory() }
+            }
+            Words { text: app.tr("settings_dictionary"); size: 16 }
+            Words { width: parent.width; dim: true; size: 13; text: app.tr("settings_dictionary_body") }
+            Row {
+                spacing: theme.dp(12)
+                readonly property bool landing: app.session.wordsLanded >= 0
+                TextButton {
+                    objectName: "dictionary"
+                    enabled: !parent.landing
+                    label: parent.landing ? app.tr("settings_downloading_dictionary") : app.session.hasDictionary ? app.tr("settings_remove") : app.tr("settings_download")
+                    onClicked: {
+                        if (app.session.hasDictionary) app.session.removeDictionary()
+                        else app.session.getDictionary(function (error) { app.say(error ? app.tr(error) : app.tr("settings_downloaded")) })
+                    }
+                }
+                Words {
+                    height: parent.height
+                    verticalAlignment: Text.AlignVCenter
+                    dim: true
+                    size: 14
+                    text: parent.landing && app.session.wordsLanded > 0 ? Math.round(app.session.wordsLanded * 100) + "%" : app.session.dictionary.name + (app.session.hasDictionary ? "" : " · " + app.session.dictionary.megabytes + " MB")
+                }
+            }
+
             Words { text: app.tr("keep_title"); size: 16 }
             Words { width: parent.width; dim: true; size: 13; text: app.tr("keep_body") }
             Flow {

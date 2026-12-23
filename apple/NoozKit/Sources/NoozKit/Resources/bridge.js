@@ -1,5 +1,5 @@
-// Between Swift and the core. Swift gives: __sql, __get, __done, __progress.
-// It calls: open(), call(name, args), begin(name, args, token), answered(...).
+// Between Swift and the core. Swift gives: __sql, __get, __done, __progress, __later.
+// It calls: open(), call(name, args), begin(name, args, token), answered(...), carryOn().
 // Everything that crosses is a string, so neither side holds the other's objects.
 var store, fetcher, i18n;
 var waiting = {};
@@ -27,13 +27,18 @@ var db = {
 function get(url, options, done) {
   asked += 1;
   waiting[asked] = done;
-  __get(asked, url, options.kind, options.timeoutMs, options.maxBytes);
+  __get(asked, url, options.accept || '*/*', options.agent || '', options.timeoutMs, options.maxBytes);
 }
 function answered(id, status, body, url) {
   var done = waiting[id];
   delete waiting[id];
   if (done) done({ status: status, body: body, url: url });
 }
+
+// What is left of a long job, for after whatever else is waiting.
+var rest = [];
+function later(fn) { rest.push(fn); __later(); }
+function carryOn() { rest.shift()(); }
 
 function now() { return Date.now(); }
 function open() {
@@ -55,6 +60,32 @@ var answers = {
   markRead: function (id) { store.markRead(id, now()); },
   setSaved: function (id, on) { if (on) store.save(id, now()); else store.unsave(id); },
   flow: function (days) { var end = Nooz.dayStart(now()) + 86400000; return store.flow(end - days * 86400000, end); },
+  front: function (pictures, seconds, columns) {
+    var f = Nooz.frontPage(store.stories({ limit: 400 }), { pictures: pictures, seconds: seconds });
+    if (f) f.columns = Nooz.inColumns(f.sections, columns);
+    return f;
+  },
+  loom: function (span, back, order, tag) {
+    var v = store.loom(now(), span, back, order);
+    v.spoken = Nooz.spoken(function (key, args) { return i18n.text(tag, key, args); }, v.woven, v.sources);
+    return v;
+  },
+  topicAt: function (woven, x, y) { return Nooz.topicAt(woven, x, y); },
+  ease: function () { return Nooz.EASE; },
+  lexicon: function () { return Nooz.LEXICON; },
+  marks: function (paragraphs) { return Nooz.marksIn(paragraphs, { off: store.setting('lensOff', []), own: store.setting('lensOwn', []) }); },
+  silence: function (term, silent) {
+    var off = store.setting('lensOff', []).filter(function (t) { return t !== term; });
+    store.set('lensOff', silent ? off.concat([term]) : off);
+  },
+  addTerm: function (term) { store.set('lensOwn', Nooz.tidyTerms(store.setting('lensOwn', []).concat([term]))); },
+  removeTerm: function (term) { store.set('lensOwn', store.setting('lensOwn', []).filter(function (t) { return t !== term; })); },
+  sentence: function (text, start, end) { return Nooz.sentenceAround(text, start, end); },
+  checkRewrite: function (from, to) { return Nooz.checkRewrite(from, to); },
+  dictionary: function () { return { id: store.setting('dictionary', ''), name: Nooz.DICTIONARY.name, megabytes: Nooz.DICTIONARY.megabytes }; },
+  removeDictionary: function () { store.set('dictionary', ''); store.forgetWords(); },
+  define: function (word) { var d = store.define(word); return d && { word: d.word, senses: Nooz.parseMeaning(d.meaning) }; },
+  historyCredit: function () { return { credit: Nooz.HISTORY_CREDIT, page: Nooz.HISTORY_PAGE }; },
   minutes: function (paragraphs) { return Nooz.readingMinutes(paragraphs); },
   importOpml: function (text) { var list = Nooz.parseOpml(text); store.addSources(list, now()); return list.length; },
   exportOpml: function () { return Nooz.writeOpml(store.sources()); },
@@ -72,6 +103,8 @@ var errands = {
   refresh: function (progress, done) { fetcher.refresh(function (n, of) { progress({ landed: n, total: of }); }, done); },
   article: function (progress, done, story) { fetcher.article(story, done); },
   addByUrl: function (progress, done, url) { fetcher.addByUrl(url, done); },
+  history: function (progress, done) { fetcher.history(done); },
+  getDictionary: function (progress, done) { fetcher.dictionary(later, function (n, of) { progress({ landed: n, total: of }); }, done); },
   keepForOffline: function (progress, done, limit) { fetcher.keepForOffline(limit, function () {}, done); },
 };
 function text(value) { return JSON.stringify(value === undefined ? null : value); }

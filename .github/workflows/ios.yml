@@ -29,7 +29,9 @@ permissions:
 
 jobs:
   app:
-    runs-on: macos-15
+    # Xcode 26: the App Store takes nothing older, the on-device model needs its SDK,
+    # and what is looked at here is then what a reader gets.
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -56,6 +58,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p /tmp/shots
+          failed=0
           for kind in iPhone iPad; do
             id="$(xcrun simctl list devices available -j | python3 -c "
           import json, sys
@@ -67,8 +70,11 @@ jobs:
             echo "$kind $id"
             mkdir -p "/tmp/shots/$kind"
             TEST_RUNNER_SHOTS="/tmp/shots/$kind" xcodebuild test-without-building -project apple/Nooz.xcodeproj -scheme Nooz \
-              -destination "id=$id" -derivedDataPath apple/build/dd | tee "apple/build/test-$kind.log" | grep -E "error:|Test Case|TEST|failed" || { tail -80 "apple/build/test-$kind.log"; exit 1; }
+              -destination "id=$id" -derivedDataPath apple/build/dd | tee "apple/build/test-$kind.log" | grep -E "error:|Test Case|TEST|failed" || { tail -80 "apple/build/test-$kind.log"; failed=1; }
           done
+          exit "$failed"
+      # For looking at the screens while they are being worked on. Off otherwise: a
+      # megabyte of pictures as text makes a log that nobody reads.
       - name: Pictures of the screens, as text, to look at from the log
         if: always()
         run: |

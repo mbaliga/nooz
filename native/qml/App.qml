@@ -22,6 +22,7 @@ FocusScope {
 
     readonly property bool wide: width >= theme.dp(840)
     readonly property bool rtl: session.i18n.rtl(session.language)
+    readonly property bool alone: stack.depth === 1 && stand.fronted
     readonly property int depth: stack.depth
     readonly property Item page: stack.currentItem
     readonly property bool typing: app.Window.activeFocusItem !== null && app.Window.activeFocusItem !== undefined
@@ -61,6 +62,7 @@ FocusScope {
         if (stack.depth > 1 && stack.currentItem.isArticle) stack.replace(stack.currentItem, articlePage, props, StackView.Immediate)
         else stack.push(articlePage, props)
     }
+    function openFront(id) { openStory(id, stand.frontIds()) }
     function openPage(component) {
         // Beside the list there is room for one page at a time; above it, pages stack.
         if (wide && stack.depth > 1) stack.pop(null, StackView.Immediate)
@@ -70,7 +72,9 @@ FocusScope {
     function openSaved() { openPage(savedPage) }
     function openSettings() { openPage(settingsPage) }
     function openLoom() { openPage(loomPage) }
+    function openWords() { stack.push(wordsPage) }
     function back() {
+        if (stack.depth > 1 && stack.currentItem.closeSheet && stack.currentItem.closeSheet()) return true
         if (stack.depth > 1) { stack.pop(); return true }
         return stand.back()
     }
@@ -101,20 +105,21 @@ FocusScope {
         id: stand
         objectName: "stand"
         anchors { top: parent.top; bottom: parent.bottom; left: parent.left }
-        width: app.wide ? Math.min(theme.dp(440), app.width * 0.4) : app.width
+        // The front page has the whole width until something is opened beside it.
+        width: app.wide && !app.alone ? Math.min(theme.dp(440), app.width * 0.4) : app.width
         // Behind a page that covers it, it is not there for the keyboard or a screen reader either.
         enabled: app.wide || stack.depth === 1
         visible: app.wide || stack.depth === 1 || stack.busy
         focus: true
     }
-    Rectangle { visible: app.wide; anchors { top: parent.top; bottom: parent.bottom; left: stand.right } width: 1; color: theme.line }
+    Rectangle { visible: app.wide && !app.alone; anchors { top: parent.top; bottom: parent.bottom; left: stand.right } width: 1; color: theme.line }
 
     StackView {
         id: stack
         anchors { top: parent.top; bottom: parent.bottom; right: parent.right }
         anchors.left: app.wide ? stand.right : parent.left
         anchors.leftMargin: app.wide ? 1 : 0
-        visible: app.wide || depth > 1 || busy
+        visible: (app.wide && !app.alone) || depth > 1 || busy
         clip: true
         initialItem: Item {
             property bool isArticle: false
@@ -135,6 +140,7 @@ FocusScope {
     Component { id: savedPage; SavedPage { } }
     Component { id: settingsPage; SettingsPage { } }
     Component { id: loomPage; LoomPage { } }
+    Component { id: wordsPage; WordsPage { } }
 
     Toast { id: toast; anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter; bottomMargin: theme.dp(32) } }
 

@@ -9,9 +9,9 @@ final class Pages: Network, @unchecked Sendable {
     init(_ pages: [String: String]) { self.pages = pages }
     var asked: [String] { lock.withLock { log } }
     func set(_ url: String, _ body: String?) { lock.withLock { pages[url] = body } }
-    func get(_ url: String, feed: Bool, timeout: TimeInterval, limit: Int) async -> Reply {
-        let body: String? = lock.withLock { log.append(url); return pages[url] }
-        return Reply(status: body == nil ? 0 : 200, body: body ?? "", url: url)
+    func get(_ ask: Ask) async -> Reply {
+        let body: String? = lock.withLock { log.append(ask.url); return pages[ask.url] }
+        return Reply(status: body == nil ? 0 : 200, body: body ?? "", url: ask.url)
     }
 }
 
@@ -94,6 +94,68 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(tag, "hi")
         let hindi: [String: String] = try await engine.call("words", "hi")
         XCTAssertNotEqual(hindi["onboarding_done"], "Done")
+    }
+
+    func testTheFrontPageTheLensAndTheLoom() async throws {
+        let engine = try Engine(path: ":memory:", network: Pages([feed: rss(["Harbour reopens", "Parliament votes", "Cricket final"]),
+            "https://one.example/1": article.replacingOccurrences(of: "Paragraph 2", with: "The mayor’s critics slammed the so-called plan. Paragraph 2")]))
+        let nothing: FrontPage? = try await engine.call("front", true, 3, 1)
+        XCTAssertNil(nothing)
+        let _: AddResult = try await engine.errand("addByUrl", ["one.example/feed"])
+        let page: FrontPage = try await engine.call("front", true, 1, 2)
+        XCTAssertEqual(page.stories.count, 3)
+        XCTAssertEqual(page.columns.flatMap { $0 }.map(\.topic), page.sections.map(\.topic))
+
+        let stories: [Story] = try await engine.call("stories", ["topic": "politics"])
+        let text: [String] = try await engine.errand("article", [stories[0].asArgument])
+        var marks: [Mark] = try await engine.call("marks", text)
+        XCTAssertEqual(marks.map(\.text), ["slammed", "so-called"])
+        XCTAssertEqual((text[1] as NSString).substring(with: NSRange(location: marks[0].start, length: marks[0].end - marks[0].start)), "slammed", "places are UTF-16, on both sides")
+        let sentence: Sentence = try await engine.call("sentence", text[1], marks[0].start, marks[0].end)
+        XCTAssertEqual(sentence.text, "The mayor’s critics slammed the so-called plan.")
+        let good: Verdict = try await engine.call("checkRewrite", sentence.text, "The mayor’s critics opposed the so-called plan.")
+        let bad: Verdict = try await engine.call("checkRewrite", sentence.text, "The mayor’s critics never opposed the 3 plans.")
+        XCTAssertTrue(good.accepted)
+        XCTAssertFalse(bad.accepted)
+        try await engine.tell("silence", "slammed", true)
+        try await engine.tell("addTerm", " plan ")
+        marks = try await engine.call("marks", text)
+        XCTAssertEqual(marks.map(\.category), ["editorializing_hedge", "custom"])
+
+        try await engine.tell("markRead", stories[0].id)
+        let loom: Loom = try await engine.call("loom", 1, 0, "flowed", "en")
+        XCTAssertEqual([loom.woven.flowed, loom.woven.read, loom.contrast.rows.count, loom.sources], [3, 1, loom.woven.bands.count, 1])
+        XCTAssertTrue(loom.spoken.contains("3 stories flowed"), loom.spoken)
+        let plain = try JSONSerialization.jsonObject(with: JSONEncoder().encode(loom.woven))
+        let topic: String = try await engine.call("topicAt", plain, 210, 879)
+        XCTAssertEqual(topic, "politics")
+    }
+
+    func testTheDictionaryAndTodayInHistory() async throws {
+        let words = "https://raw.githubusercontent.com/matthewreagan/WebstersEnglishDictionary/master/dictionary.json"
+        var entries = Dictionary(uniqueKeysWithValues: (0..<2300).map { ("word\($0)", "meaning \($0)") })
+        entries["quibble"] = "1. A shift or \"turn\". 2. A pun. Syn. -- Quirk."
+        let pages = Pages([words: String(decoding: try JSONEncoder().encode(entries), as: UTF8.self)])
+        let engine = try Engine(path: ":memory:", network: pages)
+        let nothing: Meaning? = try await engine.call("define", "quibbles")
+        XCTAssertNil(nothing)
+        let problem: String = try await engine.errand("getDictionary")
+        XCTAssertEqual(problem, "")
+        let state: DictionaryState = try await engine.call("dictionary")
+        XCTAssertEqual(state.id, "websters-1913")
+        let found: Meaning? = try await engine.call("define", "quibbles")
+        XCTAssertEqual(found?.word, "quibble")
+        XCTAssertEqual(found?.senses.map(\.number), [1, 2, 0])
+        XCTAssertEqual(pages.asked, [words])
+
+        let failed: HistoryAnswer = try await engine.errand("history")
+        XCTAssertEqual(failed.error, "net_unreachable")
+        let today = Calendar.current.dateComponents([.month, .day], from: Date())
+        let address = String(format: "https://api.wikimedia.org/feed/v1/wikipedia/en/onthisday/selected/%02d/%02d", today.month!, today.day!)
+        XCTAssertEqual(pages.asked.last, address)
+        pages.set(address, #"{"selected":[{"year":1947,"text":"The transistor (pictured) worked.","pages":[]}]}"#)
+        let answer: HistoryAnswer = try await engine.errand("history")
+        XCTAssertEqual(answer.events, [HistoryEvent(year: 1947, text: "The transistor worked.", url: "")])
     }
 
     func testTextInTheEncodingItCameIn() {

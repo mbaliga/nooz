@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// Every sheet has its name and one way out.
-private struct SheetFrame: ViewModifier {
+struct SheetFrame: ViewModifier {
     @EnvironmentObject private var model: Model
     @Environment(\.dismiss) private var dismiss
     let title: String
@@ -139,6 +139,25 @@ struct SettingsView: View {
                 Toggle(model.tr("reading_offline"), isOn: Binding(get: { model.offline }, set: { model.set(offline: $0) }))
             } footer: { Text(model.tr("offline_body")) }
             Section {
+                Toggle(model.tr("settings_highlight_loaded"), isOn: Binding(get: { model.lens }, set: { model.set(lens: $0) }))
+                NavigationLink(model.tr("settings_word_list")) { WordsView() }
+            } footer: { Text(model.tr("settings_highlight_loaded_body")) }
+            Section {
+                Toggle(model.tr("settings_today_in_history"), isOn: Binding(get: { model.showsHistory }, set: { model.set(history: $0) }))
+            } footer: { Text(model.tr("settings_today_in_history_body")) }
+            Section {
+                if let dictionary = model.dictionary {
+                    LabeledContent(dictionary.name, value: dictionary.id.isEmpty ? "\(dictionary.megabytes) MB" : model.tr("settings_downloaded"))
+                    if let landed = model.wordsLanded {
+                        ProgressView(value: landed) { Text(model.tr("settings_downloading_dictionary")) }
+                    } else if dictionary.id.isEmpty {
+                        Button(model.tr("settings_download")) { Task { await model.getDictionary() } }
+                    } else {
+                        Button(model.tr("settings_remove"), role: .destructive) { Task { await model.removeDictionary() } }
+                    }
+                }
+            } header: { Text(model.tr("settings_dictionary")) } footer: { Text(model.tr("settings_dictionary_body")) }
+            Section {
                 Picker(model.tr("keep_title"), selection: Binding(get: { model.keepOffline }, set: { model.set(keepOffline: $0) })) {
                     Text(model.tr("keep_none")).tag(0)
                     Text(model.tr("keep_newest", 25)).tag(25)
@@ -159,39 +178,5 @@ struct SettingsView: View {
             }
         }
         .modifier(SheetFrame(title: model.tr("screen_settings")))
-    }
-}
-
-/// What flowed against what was read, topic by topic, with both numbers beside the bars.
-struct LoomView: View {
-    @EnvironmentObject private var model: Model
-    @State private var days = 7
-    @State private var flow: [Flow] = []
-    var body: some View {
-        List {
-            Section {
-                Picker(model.tr("screen_loom"), selection: $days) {
-                    Text(model.tr("loom_today")).tag(1)
-                    Text(model.tr("loom_week")).tag(7)
-                }.pickerStyle(.segmented)
-                Text(flow.isEmpty ? model.tr("loom_nothing_to_weave") : model.tr("loom_inspector_read", flow.reduce(0) { $0 + $1.flowed }, flow.reduce(0) { $0 + $1.opened })).font(.hyle(20, bold: true, relativeTo: .title3))
-            } header: { Text(model.tr("loom_subtitle")).textCase(nil) }
-            Section {
-                ForEach(flow) { t in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(model.tr("loom_stream_action", model.topicName(t.topic), t.flowed, t.opened)).font(.hyle(15, relativeTo: .subheadline))
-                        GeometryReader { space in
-                            let each = Double(space.size.width) / Double(max(1, flow.first?.flowed ?? 1))
-                            VStack(alignment: .leading, spacing: 2) {
-                                Model.color(t.topic).frame(width: each * Double(t.flowed), height: 12)
-                                Color.primary.frame(width: each * Double(t.opened), height: 5)
-                            }
-                        }.frame(height: 19).accessibilityHidden(true)
-                    }
-                }
-            } footer: { if !flow.isEmpty { Text(model.tr("loom_key")) } }
-        }
-        .task(id: days) { flow = await model.flow(days: days) }
-        .modifier(SheetFrame(title: model.tr("screen_loom")))
     }
 }

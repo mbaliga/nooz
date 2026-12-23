@@ -17,6 +17,8 @@ QtObject {
     readonly property color ink: dark ? "#ece8e4" : "#141414"
     readonly property color inkDim: dark ? "#9b9894" : "#70706c"
     readonly property color line: dark ? "#33302f" : "#dcdbd7"
+    // The lens's own line: Android's muted red, and a lighter one where that would sink into the dark.
+    readonly property color mark: dark ? "#e0705c" : "#c0442f"
     readonly property color focus: dark ? "#a593ff" : "#7867e6"
 
     readonly property var topicColors: ({
@@ -29,6 +31,7 @@ QtObject {
 
     readonly property string sans: sansFile.name
     readonly property string wordmark: printFile.name
+    readonly property string headline: printFile.name
     readonly property string reading: font === "serif" ? serifFile.name : (font === "print" ? printFile.name : sansFile.name)
 
     property FontLoader sansFile: FontLoader { source: "../fonts/hyle_grotesk_classic_regular.ttf" }

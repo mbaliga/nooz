@@ -19,17 +19,23 @@ Image {
         out: "<path d='M9 5H5v14h14v-4M13 5h6v6M19 5l-8 8'/>",
         type: "<path d='M4 18l4.500-12L13 18M5.500 14h6M15 18l2.500-7 2.500 7M16 16h3'/>",
         plus: "<path d='M12 5v14M5 12h14'/>",
+        lens: "<path d='M3 12c3-4.500 6-6.500 9-6.500s6 2 9 6.500c-3 4.500-6 6.500-9 6.500s-6-2-9-6.500z'/><circle cx='12' cy='12' r='2.800'/>",
+        lensOn: "<path fill='INK' d='M3 12c3-4.500 6-6.500 9-6.500s6 2 9 6.500c-3 4.500-6 6.500-9 6.500s-6-2-9-6.500z'/><circle cx='12' cy='12' r='3' fill='FIELD' stroke='none'/>",
+        list: "<path d='M4 7h16M4 12h16M4 17h16'/>",
+        paper: "<path d='M4 5h16v14H4zM7 9h10M7 13h4M7 16h4M14 13h3v3h-3z'/>",
+        earlier: "<path d='M14 6l-6 6 6 6'/>",
+        later: "<path d='M10 6l6 6-6 6'/>",
         check: "<path d='M5 13l4 4L19 7'/>"
     })
     width: theme.dp(size)
     height: theme.dp(size)
     sourceSize: Qt.size(width * 2, height * 2)
-    // "back" points the other way in a right-to-left language.
-    mirror: name === "back" && app.rtl
+    // What points back or on points the other way in a right-to-left language.
+    mirror: app.rtl && (name === "back" || name === "earlier" || name === "later")
     source: {
         if (!paths[name]) return ""
         var ink = String(color).replace(/^#ff(?=.{6}$)/i, "#")
         return "data:image/svg+xml;utf8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 24 24' fill='none' stroke='"
-            + ink + "' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'>" + paths[name].replace(/INK/g, ink) + "</svg>")
+            + ink + "' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'>" + paths[name].replace(/INK/g, ink).replace(/FIELD/g, String(theme.field)) + "</svg>")
     }
 }

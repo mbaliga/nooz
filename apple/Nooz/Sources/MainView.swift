@@ -1,32 +1,31 @@
 import NoozKit
 import SwiftUI
 
-/// The list beside the story on an iPad, before it on an iPhone.
+/// The front page first, on every size. On an iPhone the list of everything and each story
+/// open over it; on an iPad a story opens with the list beside it.
 struct MainView: View {
     @EnvironmentObject private var model: Model
-    @State private var chosen: String?
-    @State private var current: Story?
+    @Environment(\.horizontalSizeClass) private var size
+    @State private var path: [Place] = []
+    /// What Previous and Next go through: the stories in the order of the page that one was opened from.
+    @State private var siblings: [Story] = []
     @State private var sheet: Sheet?
-    // Without this an iPad held upright opens on an empty page with the list tucked away.
-    @State private var columns = NavigationSplitViewVisibility.all
+    @State private var columns = NavigationSplitViewVisibility.detailOnly
 
+    enum Place: Hashable { case list, story(Story) }
     enum Sheet: String, Identifiable { case sources, saved, settings, loom; var id: String { rawValue } }
 
     var body: some View {
-        NavigationSplitView(columnVisibility: $columns) {
-            StandView(chosen: $chosen, sheet: $sheet)
-                .navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 480)
-        } detail: {
-            NavigationStack {
-                if let current {
-                    ArticleView(story: current, siblings: model.stories) { chosen = $0.id }.id(current.id)
-                } else {
-                    Text(model.tr("reader_select_article")).foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity).background(model.field)
-                }
-            }
+        Group {
+            if size == .regular {
+                NavigationSplitView(columnVisibility: $columns) {
+                    StandView(chosen: Binding(get: { current?.id }, set: { id in if let story = model.stories.first(where: { $0.id == id }) { open(story, among: model.stories) } }), open: nil, sheet: $sheet)
+                        .toolbar { if columns != .detailOnly { actions } }
+                        .navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 480)
+                } detail: { stack }
+                    .navigationSplitViewStyle(.balanced)
+            } else { stack }
         }
-        .navigationSplitViewStyle(.balanced)
-        .onChange(of: chosen) { id in current = model.stories.first { $0.id == id } }
         .sheet(item: $sheet) { which in
             NavigationStack {
                 switch which {
@@ -40,6 +39,57 @@ struct MainView: View {
             .environment(\.layoutDirection, model.rightToLeft ? .rightToLeft : .leftToRight)
         }
         .modifier(Notice(on: sheet == nil))
+        .onChange(of: path) { places in
+            guard size == .regular else { return }
+            if places.isEmpty { columns = .detailOnly }
+        }
+    }
+
+    private var current: Story? { if case let .story(story) = path.last { return story }; return nil }
+
+    private func open(_ story: Story, among: [Story]) {
+        siblings = among
+        // One story at a time: the next takes the place of the one before it.
+        path = path.filter { $0 == .list } + [.story(story)]
+        if size == .regular { columns = .all }
+    }
+    private func openAll(_ topic: String) {
+        model.topic = topic
+        if size == .regular { columns = .all } else { path = [.list] }
+    }
+
+    private var stack: some View {
+        NavigationStack(path: $path) {
+            Group {
+                if let front = model.front {
+                    FrontView(front: front, open: { open($0, among: front.stories) }, openTopic: openAll, openAll: { openAll("") }, openLoom: { sheet = .loom })
+                } else {
+                    Nothing(sheet: $sheet).frame(maxWidth: .infinity, maxHeight: .infinity).background(model.field)
+                }
+            }
+            .navigationTitle("Nooz").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) { Text(verbatim: "Nooz").font(.headline(30)).fixedSize().accessibilityAddTraits(.isHeader) }
+                if size != .regular || columns == .detailOnly { actions }
+                if size != .regular, model.held > 0 {
+                    ToolbarItem(placement: .topBarLeading) { Button(model.tr("front_all"), systemImage: "text.magnifyingglass") { openAll("") } }
+                }
+            }
+            .navigationDestination(for: Place.self) { place in
+                switch place {
+                case .list: StandView(chosen: .constant(nil), open: { open($0, among: model.stories) }, sheet: $sheet).onDisappear { if path.isEmpty { model.clearFilter() } }
+                case let .story(story): ArticleView(story: story, siblings: siblings) { open($0, among: siblings) }.id(story.id)
+                }
+            }
+        }
+    }
+
+    @ToolbarContentBuilder private var actions: some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            Button(model.tr("saved_title"), systemImage: "bookmark") { sheet = .saved }
+            Button(model.tr("list_open_sources"), systemImage: "dot.radiowaves.up.forward") { sheet = .sources }
+            Button(model.tr("list_settings"), systemImage: "slider.horizontal.3") { sheet = .settings }
+        }
     }
 }
 
@@ -54,9 +104,12 @@ struct Notice: ViewModifier {
     }
 }
 
+/// Everything that flowed in, newest first, with ways to narrow it.
 struct StandView: View {
     @EnvironmentObject private var model: Model
+    /// The story beside the list, where there is one; `open` where a story covers it instead.
     @Binding var chosen: String?
+    let open: ((Story) -> Void)?
     @Binding var sheet: MainView.Sheet?
 
     var body: some View {
@@ -65,13 +118,13 @@ struct StandView: View {
                 Section {
                     Button { sheet = .loom } label: { FlowBar(flow: model.today) }.buttonStyle(.plain)
                     TopicChips()
-                    if let line = status { Text(line).font(.hyle(13, relativeTo: .footnote)).foregroundStyle(.secondary) }
+                    if let line = model.status { Text(line).font(.hyle(13, relativeTo: .footnote)).foregroundStyle(.secondary) }
                 }
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
             }
             ForEach(model.stories) { story in
-                StoryRow(story: story).tag(story.id).listRowBackground(chosen == story.id ? Color.primary.opacity(0.08) : Color.clear)
+                row(story).tag(story.id).listRowBackground(chosen == story.id ? Color.primary.opacity(0.08) : Color.clear)
                     .swipeActions { Button(model.tr("save_story"), systemImage: model.isSaved(story) ? "bookmark.slash" : "bookmark") { Task { await model.toggleSaved(story) } }.tint(.indigo) }
             }
             if !model.stories.isEmpty {
@@ -86,21 +139,11 @@ struct StandView: View {
         .overlay(alignment: .top) { if model.refreshing { ProgressView(value: Double(model.landed), total: Double(max(1, model.total))) } }
         .refreshable { await model.refresh() }
         .searchable(text: $model.query, prompt: model.tr("list_search"))
-        .navigationTitle("Nooz")
-        .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                Button(model.tr("saved_title"), systemImage: "bookmark") { sheet = .saved }
-                Button(model.tr("list_open_sources"), systemImage: "dot.radiowaves.up.forward") { sheet = .sources }
-                Button(model.tr("list_settings"), systemImage: "slider.horizontal.3") { sheet = .settings }
-            }
-        }
+        .navigationTitle(open == nil ? "Nooz" : model.tr("front_all")).navigationBarTitleDisplayMode(.inline)
     }
 
-    private var status: String? {
-        if model.offline { return model.tr("offline_on") }
-        if model.refreshing { return model.tr("list_fetching") }
-        if let last = model.lastResult, last.failed > 0 { return model.tr("fetch_some_failed", last.failed, last.tried) }
-        return nil
+    @ViewBuilder private func row(_ story: Story) -> some View {
+        if let open { Button { open(story) } label: { StoryRow(story: story).contentShape(Rectangle()) }.buttonStyle(.plain) } else { StoryRow(story: story) }
     }
 }
 
@@ -215,7 +258,7 @@ struct StoryRow: View {
                     if model.isSaved(story) { Image(systemName: "bookmark.fill").accessibilityLabel(model.tr("saved_title")) }
                 }
                 .font(.hyle(12, relativeTo: .caption)).foregroundStyle(dim)
-                Text(story.title).font(.hyle(18, bold: !story.read, relativeTo: .headline)).foregroundStyle(story.read ? dim : ink)
+                Text(story.title).font(.headline(19)).foregroundStyle(story.read ? dim : ink)
                 if !story.read, !story.summary.isEmpty { Text(story.summary).font(.hyle(14, relativeTo: .subheadline)).foregroundStyle(dim).lineLimit(2) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -231,6 +274,14 @@ struct StoryRow: View {
 struct Picture: View {
     let address: String
     var body: some View {
-        AsyncImage(url: URL(string: address)) { $0.resizable().scaledToFill() } placeholder: { Color.primary.opacity(0.05) }.accessibilityHidden(true)
+        Group {
+            #if DEBUG
+            if address == "https://one.example/harbour.jpg" { FixturePicture() } else { photograph }
+            #else
+            photograph
+            #endif
+        }
+        .accessibilityHidden(true)
     }
+    private var photograph: some View { AsyncImage(url: URL(string: address)) { $0.resizable().scaledToFill() } placeholder: { Color.primary.opacity(0.05) } }
 }

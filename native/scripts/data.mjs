@@ -1,6 +1,7 @@
 // Writes the data the native app shares with the others, from where it is kept:
 //   build/starters.mjs  the source catalogue, from the Android app's Starters.kt
 //   build/strings.mjs   the words the QML asks for, from i18n/strings
+//   build/lexicon.mjs   the lens's word lists, from the Android app's BiasLexicon.kt
 //   build/locales.mjs   the shipped languages, from web/i18n/index.json
 //
 //   node native/scripts/data.mjs
@@ -22,16 +23,22 @@ export function starters() {
   return [...kt.matchAll(row)].map((m) => ({ title: JSON.parse('"' + m[2] + '"'), url: m[3], region: m[4] || 'india', quick: quick.indexOf('"' + m[1] + '"') >= 0 }));
 }
 
+/** [{ key: 'loaded_verb', terms: [...] }, ...], in the order the Android app lists them. */
+export function lexicon() {
+  const kt = read('core/model/src/main/kotlin/xyz/mdhv/riverwip/model/BiasLexicon.kt').replace(/\/\/.*$/gm, '');
+  return [...kt.matchAll(/Category\.(\w+) to listOf\(([^)]*)\)/g)].map((m) => ({ key: m[1].toLowerCase(), terms: [...m[2].matchAll(/"([^"]+)"/g)].map((t) => t[1]) }));
+}
+
 /** Every key the screens (QML and Swift) and the fetcher name, so only those are shipped. */
 export function usedKeys() {
   // Built from a topic's or a region's own name.
-  const keys = new Set(TOPICS.map((t) => `topic_${t.key}`).concat([...new Set(starters().map((s) => s.region))].map((r) => `region_${r.replace(/-/g, '_')}`)));
+  const keys = new Set(TOPICS.map((t) => `topic_${t.key}`).concat([...new Set(starters().map((s) => s.region))].map((r) => `region_${r.replace(/-/g, '_')}`), lexicon().map((c) => `lens_${c.key}`), ['lens_custom']));
   for (const dir of ['native/qml', 'native/ubuntu-touch', 'native/src', 'native/linux', 'apple/Nooz/Sources']) {
     let names = [];
     try { names = readdirSync(join(repo, dir), { recursive: true }); } catch { /* not every host exists in every checkout */ }
     for (const name of names) {
       if (!/\.(qml|mjs|swift)$/.test(name)) continue;
-      for (const m of read(join(dir, name)).matchAll(/\btr\(\s*(?:[^()'"]*\?\s*)?["']([a-z0-9_]+)["'](?:\s*:\s*["']([a-z0-9_]+)["'])?|["'](net_[a-z_]+)["']/g)) {
+      for (const m of read(join(dir, name)).matchAll(/\btr\(\s*(?:[^()'"]*\?\s*)?["']([a-z0-9_]+)["'](?:\s*:\s*["']([a-z0-9_]+)["'])?|["']((?:net|dict)_[a-z_]+)["']/g)) {
         for (const k of m.slice(1)) if (k && !k.endsWith('_')) keys.add(k);
       }
     }
@@ -69,6 +76,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const list = starters();
   put('starters.mjs', list);
   put('strings.mjs', s.out);
+  put('lexicon.mjs', lexicon());
   put('locales.mjs', s.locales.map(({ tag, endonym, dir }) => ({ tag, endonym, dir })));
   console.log(`${list.length} starter sources, ${Object.keys(s.out.en).length} strings, ${s.locales.length} languages`);
 }

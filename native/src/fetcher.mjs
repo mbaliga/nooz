@@ -1,14 +1,22 @@
-// Fetching, with the network handed in: get(url, { kind, timeoutMs, maxBytes }, done)
+// Fetching, with the network handed in: get(url, { kind, accept, agent, timeoutMs, maxBytes }, done)
 // calls done({ status, body, url }) once, with status 0 when nothing came back.
 // Callbacks rather than promises, because Qt's engine runs these. Parsing goes
 // through offload(job, done), so an app can hand it to another thread.
 
+import { DICTIONARY, entriesFrom } from './dictionary.mjs';
 import { hostOf, sourceId } from './feed.mjs';
+import { dayKey, historyColumn, historyUrl, parseHistory } from './history.mjs';
 import { checkTarget } from './net.mjs';
 import { work } from './work.mjs';
 
-const FEED = { kind: 'feed', timeoutMs: 20000, maxBytes: 5000000 };
-const PAGE = { kind: 'page', timeoutMs: 15000, maxBytes: 3000000 };
+const FEED = {
+  kind: 'feed', timeoutMs: 20000, maxBytes: 5000000,
+  accept: 'application/rss+xml, application/atom+xml, application/feed+json, application/xml;q=0.9, text/html;q=0.8, */*;q=0.5',
+};
+const PAGE = { kind: 'page', timeoutMs: 15000, maxBytes: 3000000, accept: 'text/html, application/xhtml+xml, */*;q=0.5' };
+// Wikimedia asks every program to say who it is and where it can be written to.
+const HISTORY = { kind: 'json', timeoutMs: 15000, maxBytes: 3000000, accept: 'application/json', agent: 'Nooz (https://asystemofcells.com/contact)' };
+const WORDS = { kind: 'json', timeoutMs: 180000, maxBytes: DICTIONARY.maxBytes, accept: 'application/json, text/plain' };
 const AT_ONCE = 6;
 
 /** A key in the string catalogue for what went wrong. */
@@ -107,6 +115,41 @@ export function createFetcher(get, store, clock, offload) {
           else if (found.length === 1) tryFeed(found[0].url, () => done({ error: 'net_no_feed_there' }));
           else done({ choices: found.map((f) => ({ url: f.url, title: f.title || f.url })) });
         });
+      });
+    },
+
+    /** Today's column, asked for once a day. done({ events }), or done({ error }). */
+    history(done) {
+      const today = dayKey(clock());
+      const kept = store.setting('history', null);
+      if (kept && kept.day === today) { done({ events: historyColumn(kept.events) }); return; }
+      get(historyUrl(clock()), HISTORY, (r) => {
+        const events = r.status >= 200 && r.status < 300 ? parseHistory(r.body) : null;
+        if (!events || !events.length) { done({ error: r.status === 0 ? 'net_unreachable' : 'net_refused' }); return; }
+        store.set('history', { day: today, events });
+        done({ events: historyColumn(events) });
+      });
+    },
+
+    /**
+     * Downloads the dictionary into the store, a slice at a time: later(fn) runs fn soon,
+     * after whatever else is waiting. progress(done, total), then done(a key for what went wrong, or '').
+     */
+    dictionary(later, progress, done) {
+      get(DICTIONARY.url, WORDS, (r) => {
+        if (r.status < 200 || r.status > 299) { done(reason(r)); return; }
+        const body = r.body;
+        store.set('dictionary', '');
+        store.forgetWords();
+        const step = (from) => {
+          const some = entriesFrom(body, from, 1000);
+          if (!some) { store.forgetWords(); done('dict_unreadable'); return; }
+          store.addWords(some.rows);
+          if (some.next < 0) { store.set('dictionary', DICTIONARY.id); done(''); return; }
+          progress(some.next, body.length);
+          later(() => step(some.next));
+        };
+        step(0);
       });
     },
   };

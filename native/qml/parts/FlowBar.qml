@@ -7,13 +7,14 @@ import QtQuick 2.12
 Press {
     id: bar
     property var flow: []
+    property real inset: theme.dp(16)
     readonly property int flowed: flow.reduce(function (n, t) { return n + t.flowed }, 0)
     readonly property int opened: flow.reduce(function (n, t) { return n + t.opened }, 0)
     label: app.tr("loom_strip_open") + ". " + app.tr("flow_today", [flowed, opened])
     implicitHeight: theme.dp(58)
     Row {
         id: strip
-        anchors { left: parent.left; right: parent.right; leftMargin: theme.dp(16); rightMargin: theme.dp(16); top: parent.top; topMargin: theme.dp(10) }
+        anchors { left: parent.left; right: parent.right; leftMargin: bar.inset; rightMargin: bar.inset; top: parent.top; topMargin: theme.dp(10) }
         height: theme.dp(16)
         spacing: 1
         Repeater {

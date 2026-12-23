@@ -8,9 +8,18 @@ public struct Reply: Sendable {
     public init(status: Int, body: String, url: String) { self.status = status; self.body = body; self.url = url }
 }
 
+/// A request, as the core words it. `agent` is who is asking, where a site wants to be told.
+public struct Ask: Sendable {
+    public var url: String
+    public var accept: String
+    public var agent: String
+    public var timeout: TimeInterval
+    public var limit: Int
+}
+
 /// How the engine asks for a page. The app uses `Web`; the tests use one of their own.
 public protocol Network: Sendable {
-    func get(_ url: String, feed: Bool, timeout: TimeInterval, limit: Int) async -> Reply
+    func get(_ ask: Ask) async -> Reply
 }
 
 /// The system's own networking, with no cookies and nothing kept.
@@ -25,14 +34,14 @@ public final class Web: Network {
         session = URLSession(configuration: configuration)
     }
 
-    public func get(_ url: String, feed: Bool, timeout: TimeInterval, limit: Int) async -> Reply {
-        let nothing = Reply(status: 0, body: "", url: url)
-        guard let address = URL(string: url) else { return nothing }
-        var request = URLRequest(url: address, timeoutInterval: timeout)
-        request.setValue(feed ? "application/rss+xml, application/atom+xml, application/feed+json, application/xml;q=0.9, text/html;q=0.8, */*;q=0.5"
-                              : "text/html, application/xhtml+xml, */*;q=0.5", forHTTPHeaderField: "Accept")
-        guard let (data, response) = try? await session.data(for: request), let http = response as? HTTPURLResponse, data.count <= limit else { return nothing }
-        return Reply(status: http.statusCode, body: Self.text(data, named: http.textEncodingName), url: http.url?.absoluteString ?? url)
+    public func get(_ ask: Ask) async -> Reply {
+        let nothing = Reply(status: 0, body: "", url: ask.url)
+        guard let address = URL(string: ask.url) else { return nothing }
+        var request = URLRequest(url: address, timeoutInterval: ask.timeout)
+        request.setValue(ask.accept, forHTTPHeaderField: "Accept")
+        if !ask.agent.isEmpty { request.setValue(ask.agent, forHTTPHeaderField: "Api-User-Agent") }
+        guard let (data, response) = try? await session.data(for: request), let http = response as? HTTPURLResponse, data.count <= ask.limit else { return nothing }
+        return Reply(status: http.statusCode, body: Self.text(data, named: http.textEncodingName), url: http.url?.absoluteString ?? ask.url)
     }
 
     /// The text in the encoding the server names, else the one the document names, else UTF-8.

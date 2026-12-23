@@ -3,6 +3,9 @@
 // `db` is Qt's QtQuick.LocalStorage database, or anything with the same
 // transaction(fn) / tx.executeSql(sql, args) shape: the tests use node:sqlite.
 
+import { contrast, sector, weave } from './loom.mjs';
+import { wordForms } from './dictionary.mjs';
+
 const DAY = 86400000;
 export const KEEP_DAYS = 60;
 export const PER_SOURCE = 200;
@@ -24,6 +27,8 @@ const SCHEMA = [
      item_id TEXT PRIMARY KEY, saved_at INTEGER NOT NULL, source_title TEXT NOT NULL, title TEXT NOT NULL, link TEXT NOT NULL,
      author TEXT NOT NULL, published_at INTEGER NOT NULL, summary TEXT NOT NULL, image TEXT NOT NULL, topic TEXT NOT NULL, body TEXT NOT NULL)`,
   'CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
+  // The dictionary, when the reader has downloaded one.
+  'CREATE TABLE IF NOT EXISTS words (word TEXT PRIMARY KEY, meaning TEXT NOT NULL)',
 ];
 
 const likeTerm = (t) => '%' + t.replace(/[\\%_]/g, (c) => '\\' + c) + '%';
@@ -170,9 +175,53 @@ export function createStore(database) {
       .map((s) => ({ id: s.id, sourceId: '', title: s.title, link: s.link, author: s.author, publishedAt: s.publishedAt, summary: s.summary, image: s.image, topic: s.topic, read: false, sourceTitle: s.sourceTitle, saved: true, savedAt: s.savedAt })),
 
     // ---- what flowed, and what was read
-    /** Per topic since [from]: how many stories came in and how many were opened. Largest first. */
-    flow: (from, until) => run('SELECT topic, COUNT(*) AS flowed, COUNT(read_at) AS opened FROM items WHERE published_at >= ? AND published_at < ? GROUP BY topic ORDER BY flowed DESC, topic', [from, until])
-      .map((r) => ({ topic: r.topic, flowed: r.flowed, opened: r.opened })),
+    /**
+     * Per topic, how many stories were published in these days and how many were read in them, largest first.
+     * As on Android: a story counts as read on the day it was opened, and never more are read than flowed.
+     */
+    flow: (from, until) => run(`SELECT topic, SUM(CASE WHEN published_at >= ? AND published_at < ? THEN 1 ELSE 0 END) AS flowed,
+        SUM(CASE WHEN read_at >= ? AND read_at < ? THEN 1 ELSE 0 END) AS opened FROM items GROUP BY topic ORDER BY flowed DESC, topic`, [from, until, from, until])
+      .filter((r) => r.flowed > 0).map((r) => ({ topic: r.topic, flowed: r.flowed, opened: Math.min(r.flowed, r.opened) })),
+    /**
+     * Everything the Loom shows of `span` days, `back` spans before the ones that end today.
+     * order: how the Contrast rows are sorted (flowed, read, gap).
+     */
+    loom(now, span, back, order) {
+      const w = daysOf(now, span, back);
+      const flow = store.flow(w.from, w.until);
+      const regions = {};
+      run('SELECT s.region, COUNT(*) AS n FROM items i JOIN sources s ON s.id = i.source_id WHERE i.read_at >= ? AND i.read_at < ? GROUP BY s.region', [w.from, w.until])
+        .forEach((r) => { const k = sector(r.region); regions[k] = (regions[k] || 0) + r.n; });
+      return {
+        from: w.from, until: w.until, flow, woven: weave(flow), contrast: contrast(flow, order),
+        regions: Object.keys(regions).map((region) => ({ region, read: regions[region] })).sort((a, b) => b.read - a.read || (a.region < b.region ? -1 : 1)),
+        sources: run('SELECT COUNT(*) AS n FROM sources')[0].n,
+        delivered: run('SELECT COUNT(DISTINCT source_id) AS n FROM items WHERE published_at >= ? AND published_at < ?', [w.from, w.until])[0].n,
+        earlier: run('SELECT 1 FROM items WHERE published_at < ? LIMIT 1', [w.from]).length > 0,
+        later: back > 0,
+      };
+    },
+
+    // ---- the dictionary
+    addWords(rows) {
+      db.transaction((tx) => {
+        for (let i = 0; i < rows.length; i += 200) {
+          const some = rows.slice(i, i + 200);
+          tx.executeSql('INSERT OR REPLACE INTO words (word, meaning) VALUES ' + some.map(() => '(?, ?)').join(', '), some.reduce((all, r) => all.concat(r), []));
+        }
+      });
+    },
+    forgetWords() { run('DELETE FROM words'); },
+    wordCount: () => run('SELECT COUNT(*) AS n FROM words')[0].n,
+    /** -> { word: as the dictionary has it, meaning }, or null. */
+    define(word) {
+      const forms = wordForms(word);
+      for (let i = 0; i < forms.length; i++) {
+        const r = run('SELECT word, meaning FROM words WHERE word = ?', [forms[i]])[0];
+        if (r && r.meaning) return { word: r.word, meaning: r.meaning };
+      }
+      return null;
+    },
 
     // ---- settings
     setting(key, fallback) {
@@ -198,4 +247,11 @@ export function dayStart(now) {
   const d = new Date(now);
   d.setHours(0, 0, 0, 0);
   return d.getTime();
+}
+
+/** Midnight to midnight around `span` whole days, by the calendar rather than by 24 hours, since some days are 23 or 25. */
+export function daysOf(now, span, back) {
+  const d = new Date(now);
+  const at = (days) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + days).getTime();
+  return { from: at(1 - span * (back + 1)), until: at(1 - span * back) };
 }

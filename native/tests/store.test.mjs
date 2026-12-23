@@ -1,32 +1,10 @@
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { createFetcher, pool } from '../src/fetcher.mjs';
-import { createStore, dayStart } from '../src/store.mjs';
+import { createStore, dayStart, daysOf } from '../src/store.mjs';
 import { parseOpml, writeOpml } from '../src/opml.mjs';
 import { sourceId } from '../src/feed.mjs';
-
-/** node:sqlite in the shape of Qt's LocalStorage. */
-export function qtLikeDb() {
-  const db = new DatabaseSync(':memory:');
-  return {
-    transaction(fn) {
-      db.exec('BEGIN');
-      try {
-        fn({
-          executeSql(sql, given = []) {
-            // As Qt does it: this is what a source with no region ran into.
-            const args = given.map((a) => (a === '' ? null : a));
-            const st = db.prepare(sql);
-            if (/^\s*SELECT/i.test(sql)) { const rows = st.all(...args); return { rows: { length: rows.length, item: (i) => rows[i] }, rowsAffected: 0 }; }
-            return { rows: { length: 0, item: () => undefined }, rowsAffected: Number(st.run(...args).changes) };
-          },
-        });
-        db.exec('COMMIT');
-      } catch (e) { db.exec('ROLLBACK'); throw e; }
-    },
-  };
-}
+import { qtLikeDb } from './db.mjs';
 
 const NOW = Date.UTC(2026, 11, 22, 12);
 const HOUR = 3600000;
@@ -184,7 +162,29 @@ test('what flowed against what was read, by topic', async () => {
   w.store.addSources([src(1)], NOW);
   await refresh(w);
   w.store.markRead(w.store.stories({ topic: 'sport' })[0].id, NOW);
-  assert.deepEqual(w.store.flow(dayStart(NOW), NOW), [{ topic: 'politics', flowed: 2, opened: 0 }, { topic: 'sport', flowed: 1, opened: 1 }]);
+  assert.deepEqual(w.store.flow(dayStart(NOW), NOW + 1), [{ topic: 'politics', flowed: 2, opened: 0 }, { topic: 'sport', flowed: 1, opened: 1 }]);
+});
+
+test('a story read later counts on the day it was read, and never more than flowed', async () => {
+  const w = world({ [src(1).url]: feed(1, [{ title: 'Old election', slug: 'a', at: NOW - 40 * HOUR }, { title: 'Senate vote', slug: 'b' }, { title: 'Old cricket', slug: 'c', at: NOW - 40 * HOUR }]) });
+  w.store.addSources([{ ...src(1), region: 'india' }, src(2)], NOW);
+  await refresh(w);
+  w.store.stories().forEach((s) => w.store.markRead(s.id, NOW));
+  const today = w.store.loom(NOW, 1, 0);
+  assert.deepEqual(today.flow, [{ topic: 'politics', flowed: 1, opened: 1 }], 'cricket did not flow today');
+  assert.deepEqual([today.woven.flowed, today.woven.read, today.sources, today.delivered, today.earlier, today.later], [1, 1, 2, 1, true, false]);
+  assert.deepEqual(today.regions, [{ region: 'south-asia', read: 3 }]);
+  const before = w.store.loom(NOW, 1, 1);
+  assert.equal(before.until, today.from);
+  assert.deepEqual([before.woven.read, before.later], [0, true]);
+  const week = w.store.loom(NOW, 7, 0, 'read');
+  assert.deepEqual([week.woven.flowed, week.woven.read, week.earlier, week.contrast.rows[0].topic], [3, 3, false, 'politics']);
+});
+
+test('days are the calendar’s', () => {
+  const w = daysOf(new Date(2026, 2, 1, 15).getTime(), 7, 0);
+  assert.deepEqual([w.from, w.until], [new Date(2026, 1, 23).getTime(), new Date(2026, 2, 2).getTime()]);
+  assert.equal(daysOf(new Date(2026, 2, 1, 15).getTime(), 7, 1).until, w.from);
 });
 
 test('adding by address: a feed, a site with one feed, a site with several, and neither', async () => {
