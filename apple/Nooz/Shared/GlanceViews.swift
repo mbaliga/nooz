@@ -18,7 +18,7 @@ struct HeadlinesGlance: View {
             ForEach(shown) { story in
                 Link(destination: story.url) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(story.title).font(face(headline, rows == 1 ? 19 : 16)).lineLimit(rows == 1 ? 4 : rows > 3 ? 2 : 1).multilineTextAlignment(.leading)
+                        Text(story.title).font(face(headline, rows == 1 ? 19 : 16)).lineLimit(rows == 1 ? 4 : rows > 3 ? 2 : 1).multilineTextAlignment(.leading).layoutPriority(1)
                         Text("\(story.sourceTitle) · \(story.date.formatted(date: .omitted, time: .shortened))").font(face(plain, 11)).foregroundStyle(.secondary).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

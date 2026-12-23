@@ -63,7 +63,7 @@ Flickable {
         // The lead, with the next stories and the almanac beside it where there is room.
         Item {
             width: parent.width
-            height: page.columns === 3 ? Math.max(lead.height, beside.height) : lead.height + beside.height
+            height: page.columns === 3 ? Math.max(lead.height + almanac.height, beside.height) : lead.height + beside.height + almanac.height
             FrontStory {
                 id: lead
                 objectName: "lead"
@@ -77,7 +77,7 @@ Flickable {
             Rectangle { visible: page.columns === 3 && beside.any; x: page.one * 2 + page.gutter * 1.5; y: theme.dp(12); width: 1; height: parent.height - theme.dp(24); color: theme.line }
             Column {
                 id: beside
-                readonly property bool any: (page.front && page.front.seconds.length > 0) || almanac.visible
+                readonly property bool any: page.front !== null && page.front.seconds.length > 0
                 x: page.columns === 3 ? page.one * 2 + page.gutter * 2 : 0
                 y: page.columns === 3 ? 0 : lead.height
                 width: page.columns === 3 ? page.one : page.inner
@@ -95,7 +95,17 @@ Flickable {
                         }
                     }
                 }
-                HistoryColumn { id: almanac; objectName: "history"; width: parent.width; topPadding: theme.dp(12); events: page.history; error: page.historyError; onRetry: page.retryHistory() }
+            }
+            HistoryColumn {
+                id: almanac
+                objectName: "history"
+                y: page.columns === 3 ? lead.height : lead.height + beside.height
+                width: page.columns === 3 ? lead.width : page.inner
+                height: visible ? implicitHeight : 0
+                topPadding: theme.dp(12)
+                events: page.history
+                error: page.historyError
+                onRetry: page.retryHistory()
             }
         }
 

@@ -74,7 +74,7 @@ jobs:
             echo "$kind $id"
             mkdir -p "/tmp/shots/$kind"
             TEST_RUNNER_SHOTS="/tmp/shots/$kind" xcodebuild test-without-building -project apple/Nooz.xcodeproj -scheme Nooz \
-              -destination "id=$id" -derivedDataPath apple/build/dd | tee "apple/build/test-$kind.log" | grep -E "error:|Test Case|TEST|failed" || { tail -80 "apple/build/test-$kind.log"; failed=1; }
+              -destination "id=$id" -derivedDataPath apple/build/dd | tee "apple/build/test-$kind.log" | grep -E "error:|Test Case|TEST|failed|^ +t = " || { tail -80 "apple/build/test-$kind.log"; failed=1; }
           done
           exit "$failed"
       # For looking at the screens while they are being worked on. Off otherwise: a

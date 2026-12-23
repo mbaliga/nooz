@@ -95,7 +95,20 @@ final class CoreLoopTests: XCTestCase {
         slammed.tap()
         XCTAssertTrue(app.staticTexts["Loaded verb"].waitForExistence(timeout: 5))
         picture("8-mark")
-        app.buttons["Stop marking it"].tap()
+        // Where the machine has Apple's model, it is asked; what matters is that an answer is shown, one way or the other.
+        let suggest = app.buttons["Suggest a neutral rewrite"]
+        if suggest.exists {
+            suggest.tap()
+            let end = Date().addingTimeInterval(60)
+            let proposed = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Proposed'")).firstMatch, none = app.staticTexts["No plainer wording that keeps every fact came back."]
+            while !proposed.exists, !none.exists, Date() < end { Thread.sleep(forTimeInterval: 1) }
+            XCTAssertTrue(proposed.exists || none.exists)
+            app.swipeUp()
+            picture("8b-rewrite")
+        }
+        let stop = app.buttons["Stop marking it"]
+        for _ in 0..<3 where !stop.isHittable { app.swipeUp() }
+        stop.tap()
         XCTAssertTrue(app.buttons["3 charged words"].waitForExistence(timeout: 5))
 
         // The first line begins "Paragraph 1 of the whole story: the minister": a double tap chooses a word.

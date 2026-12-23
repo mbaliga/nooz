@@ -19,7 +19,8 @@ struct MainView: View {
         Group {
             if size == .regular {
                 NavigationSplitView(columnVisibility: $columns) {
-                    StandView(chosen: Binding(get: { current?.id }, set: { id in if let story = model.stories.first(where: { $0.id == id }) { open(story, among: model.stories) } }), open: nil, sheet: $sheet)
+                    // Rows that are pressed, not a selection: a selection that changes empties the stack beside it.
+                    StandView(chosen: current?.id, title: "Nooz", sheet: $sheet) { open($0, among: model.stories) }
                         .toolbar { if columns != .detailOnly { actions } }
                         .navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 480)
                 } detail: { stack }
@@ -32,7 +33,7 @@ struct MainView: View {
                 case .sources: SourcesView()
                 case .saved: SavedView()
                 case .settings: SettingsView()
-                case .loom: LoomView()
+                case .loom: LoomView().modifier(Roomy())
                 }
             }
             .environmentObject(model)
@@ -91,7 +92,7 @@ struct MainView: View {
             }
             .navigationDestination(for: Place.self) { place in
                 switch place {
-                case .list: StandView(chosen: .constant(nil), open: { open($0, among: model.stories) }, sheet: $sheet).onDisappear { if path.isEmpty { model.clearFilter() } }
+                case .list: StandView(chosen: nil, title: model.tr("front_all"), sheet: $sheet) { open($0, among: model.stories) }.onDisappear { if path.isEmpty { model.clearFilter() } }
                 case let .story(story): ArticleView(story: story, siblings: siblings) { open($0, among: siblings) }.id(story.id)
                 }
             }
@@ -105,6 +106,11 @@ struct MainView: View {
             Button(model.tr("list_settings"), systemImage: "slider.horizontal.3") { sheet = .settings }
         }
     }
+}
+
+/// A sheet as large as a page, where the system can make one: the Loom needs the height.
+private struct Roomy: ViewModifier {
+    func body(content: Content) -> some View { if #available(iOS 18.0, *) { content.presentationSizing(.page) } else { content } }
 }
 
 /// Says what just happened, on whichever page is in front: a sheet hides an alert that belongs to the page under it.
@@ -121,13 +127,14 @@ struct Notice: ViewModifier {
 /// Everything that flowed in, newest first, with ways to narrow it.
 struct StandView: View {
     @EnvironmentObject private var model: Model
-    /// The story beside the list, where there is one; `open` where a story covers it instead.
-    @Binding var chosen: String?
-    let open: ((Story) -> Void)?
+    /// The story beside the list, where there is one.
+    let chosen: String?
+    let title: String
     @Binding var sheet: MainView.Sheet?
+    let open: (Story) -> Void
 
     var body: some View {
-        List(selection: $chosen) {
+        List {
             if model.held > 0 {
                 Section {
                     Button { sheet = .loom } label: { FlowBar(flow: model.today) }.buttonStyle(.plain)
@@ -138,7 +145,9 @@ struct StandView: View {
                 .listRowBackground(Color.clear)
             }
             ForEach(model.stories) { story in
-                row(story).tag(story.id).listRowBackground(chosen == story.id ? Color.primary.opacity(0.08) : Color.clear)
+                Button { open(story) } label: { StoryRow(story: story).contentShape(Rectangle()) }.buttonStyle(.plain)
+                    .accessibilityAddTraits(chosen == story.id ? .isSelected : [])
+                    .listRowBackground(chosen == story.id ? Color.primary.opacity(0.08) : Color.clear)
                     .swipeActions { Button(model.tr("save_story"), systemImage: model.isSaved(story) ? "bookmark.slash" : "bookmark") { Task { await model.toggleSaved(story) } }.tint(.indigo) }
             }
             if !model.stories.isEmpty {
@@ -153,11 +162,7 @@ struct StandView: View {
         .overlay(alignment: .top) { if model.refreshing { ProgressView(value: Double(model.landed), total: Double(max(1, model.total))) } }
         .refreshable { await model.refresh() }
         .searchable(text: $model.query, prompt: model.tr("list_search"))
-        .navigationTitle(open == nil ? "Nooz" : model.tr("front_all")).navigationBarTitleDisplayMode(.inline)
-    }
-
-    @ViewBuilder private func row(_ story: Story) -> some View {
-        if let open { Button { open(story) } label: { StoryRow(story: story).contentShape(Rectangle()) }.buttonStyle(.plain) } else { StoryRow(story: story) }
+        .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
     }
 }
 

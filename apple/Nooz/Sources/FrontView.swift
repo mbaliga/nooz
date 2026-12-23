@@ -58,16 +58,15 @@ struct FrontView: View {
     @ViewBuilder private var top: some View {
         if columns == 3 {
             HStack(alignment: .top, spacing: gutter / 2) {
-                lead(42).frame(width: one * 2 + gutter)
+                VStack(alignment: .leading, spacing: 0) { lead(42); almanac }.frame(width: one * 2 + gutter)
                 Rectangle().fill(.quaternary).frame(width: 1).padding(.top, 14)
-                VStack(alignment: .leading, spacing: 0) { seconds; almanac }.frame(width: one)
+                VStack(alignment: .leading, spacing: 0) { seconds }.frame(width: one)
             }
         } else {
             lead(columns == 2 ? 38 : 31)
             if columns == 2 { HStack(alignment: .top, spacing: gutter) { seconds } } else { seconds }
             almanac
         }
-
     }
 
     private var topics: some View {
@@ -103,14 +102,7 @@ struct FrontView: View {
             VStack(alignment: .leading, spacing: 4) {
                 SectionRule(title: model.tr("settings_today_in_history"), more: "")
                 ForEach(model.history, id: \.self) { event in
-                    Button { if let url = URL(string: event.url) { openURL(url) } } label: {
-                        HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            Text(verbatim: "\(event.year)").font(.headline(17)).frame(minWidth: 42, alignment: .leading)
-                            Text(event.text).font(.hyle(15, relativeTo: .subheadline)).multilineTextAlignment(.leading)
-                        }
-                        .padding(.vertical, 7).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain).disabled(event.url.isEmpty)
+                    if let url = URL(string: event.url) { Button { openURL(url) } label: { line(event) }.buttonStyle(.plain) } else { line(event) }
                 }
                 if model.historyFailed {
                     Button(model.tr("history_retry_notice", model.tr("history_no_answer"))) { Task { await model.loadHistory() } }.buttonStyle(.plain).foregroundStyle(.secondary).font(.hyle(15, relativeTo: .subheadline)).frame(minHeight: 44)
@@ -121,6 +113,14 @@ struct FrontView: View {
             .padding(.top, 14)
         }
     }
+}
+
+private func line(_ event: HistoryEvent) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: 10) {
+        Text(verbatim: "\(event.year)").font(.headline(17)).frame(minWidth: 42, alignment: .leading)
+        Text(event.text).font(.hyle(15, relativeTo: .subheadline)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+    }
+    .padding(.vertical, 7).contentShape(Rectangle())
 }
 
 /// The head of a section: a rule, its name, and how many there are of it.
@@ -153,8 +153,8 @@ struct FrontStory: View {
                 if pictured, model.shows(story.image) {
                     Color.clear.aspectRatio(1.66, contentMode: .fit).overlay { Picture(address: story.image) }.clipped().opacity(story.read ? 0.6 : 1).padding(.bottom, 6)
                 }
-                Text(story.title).font(.headline(size)).foregroundStyle(ink).lineLimit(6)
-                if deck > 0, !story.summary.isEmpty { Text(story.summary).font(.hyle(15, relativeTo: .subheadline)).foregroundStyle(ink).lineSpacing(2).lineLimit(deck) }
+                Text(story.title).font(.headline(size)).foregroundStyle(ink).lineLimit(6).fixedSize(horizontal: false, vertical: true)
+                if deck > 0, !story.summary.isEmpty { Text(story.summary).font(.hyle(15, relativeTo: .subheadline)).foregroundStyle(ink).lineSpacing(2).lineLimit(deck).fixedSize(horizontal: false, vertical: true) }
                 Text("\(story.sourceTitle) · \(story.date.formatted(.relative(presentation: .numeric, unitsStyle: .narrow)))").font(.hyle(12, relativeTo: .caption)).foregroundStyle(.secondary).lineLimit(1)
             }
             .multilineTextAlignment(.leading)
