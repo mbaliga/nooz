@@ -1,4 +1,5 @@
 import Foundation
+@_exported import NoozGlance
 
 public struct Landed: Decodable, Sendable { public let landed: Int; public let total: Int }
 
@@ -71,10 +72,7 @@ public struct TermList: Decodable, Hashable, Identifiable, Sendable { public let
 public struct Sentence: Decodable, Hashable, Sendable { public let start: Int; public let end: Int; public let text: String }
 public struct Verdict: Decodable, Sendable { public let accepted: Bool }
 
-/// The Loom's drawing, in a space 420 wide and 880 high.
-public struct Station: Codable, Hashable, Sendable { public let y: Double; public let x: Double; public let w: Double }
-public struct Band: Codable, Hashable, Identifiable, Sendable { public let topic: String; public let flowed: Int; public let read: Int; public let stations: [Station]; public var id: String { topic } }
-public struct Woven: Codable, Hashable, Sendable { public let bands: [Band]; public let flowed: Int; public let read: Int }
+/// The Loom. Its drawing is in NoozGlance, which the widgets use too.
 public struct Share: Decodable, Hashable, Identifiable, Sendable { public let topic: String; public let flowed: Int; public let read: Int; public let flowedShare: Int; public let readShare: Int; public var id: String { topic } }
 public struct Contrast: Decodable, Hashable, Sendable { public let flowed: Int; public let read: Int; public let most: Int; public let rows: [Share]; public let widest: Share? }
 public struct RegionRead: Decodable, Hashable, Identifiable, Sendable { public let region: String; public let read: Int; public var id: String { region } }

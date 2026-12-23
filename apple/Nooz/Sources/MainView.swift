@@ -39,6 +39,7 @@ struct MainView: View {
             .environment(\.layoutDirection, model.rightToLeft ? .rightToLeft : .leftToRight)
         }
         .modifier(Notice(on: sheet == nil))
+        .onOpenURL(perform: arrive)
         .onChange(of: path) { places in
             guard size == .regular else { return }
             if places.isEmpty { columns = .detailOnly }
@@ -56,6 +57,19 @@ struct MainView: View {
     private func openAll(_ topic: String) {
         model.topic = topic
         if size == .regular { columns = .all } else { path = [.list] }
+    }
+
+    /// From a widget: nooz://story/<id>, nooz://loom or nooz://front.
+    private func arrive(_ url: URL) {
+        guard url.scheme == "nooz" else { return }
+        sheet = nil
+        switch url.host {
+        case "story":
+            let id = url.lastPathComponent
+            Task { if let story = await model.story(id) { open(story, among: model.front?.stories ?? [story]) } }
+        case "loom": path = []; sheet = .loom
+        default: path = []
+        }
     }
 
     private var stack: some View {

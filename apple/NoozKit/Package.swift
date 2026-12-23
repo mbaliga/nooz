@@ -6,10 +6,12 @@ import PackageDescription
 let package = Package(
     name: "NoozKit",
     platforms: [.iOS(.v16), .macOS(.v13)],
-    products: [.library(name: "NoozKit", targets: ["NoozKit"])],
+    products: [.library(name: "NoozKit", targets: ["NoozKit"]), .library(name: "NoozGlance", targets: ["NoozGlance"])],
     targets: [
+        // What the widgets may know. It has no engine in it.
+        .target(name: "NoozGlance"),
         // nooz.js is put beside bridge.js by apple/scripts/stage.sh.
-        .target(name: "NoozKit", resources: [.copy("Resources/bridge.js"), .copy("Resources/nooz.js")]),
+        .target(name: "NoozKit", dependencies: ["NoozGlance"], resources: [.copy("Resources/bridge.js"), .copy("Resources/nooz.js")]),
         .testTarget(name: "NoozKitTests", dependencies: ["NoozKit"]),
     ]
 )

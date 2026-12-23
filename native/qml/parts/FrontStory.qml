@@ -42,7 +42,8 @@ Press {
             wrapMode: Text.Wrap
             maximumLineCount: 6
             elide: Text.ElideRight
-            lineHeight: 1.05
+            // Hyle Print's own lines stand far apart, which suits a paragraph and not a headline.
+            lineHeight: 0.86
             color: story.read ? theme.inkDim : theme.ink
             font { family: theme.headline; pixelSize: theme.dp(story.size) }
         }

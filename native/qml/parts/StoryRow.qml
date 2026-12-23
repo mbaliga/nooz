@@ -32,7 +32,7 @@ Press {
             Words { id: time; text: "· " + app.when(row.published) + " · " + app.topicName(row.topic); size: 12; dim: true; wrapMode: Text.NoWrap }
             Icon { id: mark; name: row.saved ? "savedOn" : ""; size: 14; visible: row.saved; width: visible ? theme.dp(14) : 0 }
         }
-        Words { objectName: "headline"; width: parent.width; text: row.headline; font.family: theme.headline; dim: row.read; size: 19; lineHeight: 1.05; maximumLineCount: 4; elide: Text.ElideRight }
+        Words { objectName: "headline"; width: parent.width; text: row.headline; font.family: theme.headline; dim: row.read; size: 19; lineHeight: 0.9; maximumLineCount: 4; elide: Text.ElideRight }
         Words { width: parent.width; visible: text !== "" && !row.read; text: row.summary; dim: true; size: 14; maximumLineCount: 2; elide: Text.ElideRight }
     }
     Image {

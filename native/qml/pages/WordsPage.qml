@@ -62,7 +62,6 @@ FocusScope {
                     Words { topPadding: theme.dp(8); text: app.tr("lens_" + modelData.key); size: 13; dim: true }
                     Flow {
                         width: parent.width
-                        spacing: theme.dp(16)
                         Repeater {
                             id: words
                             model: modelData.terms.filter(page.has)
@@ -71,7 +70,7 @@ FocusScope {
                                 objectName: "term_" + modelData
                                 checkable: true
                                 checked: !silent
-                                implicitWidth: Math.max(theme.dp(28), term.implicitWidth)
+                                implicitWidth: Math.max(theme.dp(28), term.implicitWidth) + theme.dp(16)
                                 label: modelData
                                 onClicked: app.session.silence(modelData, !silent)
                                 Words { id: term; anchors.verticalCenter: parent.verticalCenter; text: modelData; size: 16; wrapMode: Text.NoWrap; dim: parent.silent; font.strikeout: parent.silent; Accessible.ignored: true }

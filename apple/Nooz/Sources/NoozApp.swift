@@ -14,7 +14,11 @@ struct NoozApp: App {
                 if let failure = model.failure {
                     Text(failure).padding()
                 } else if model.ready {
+                    #if DEBUG
+                    if ProcessInfo.processInfo.arguments.contains("-widgets") { FixtureWidgets() } else { MainView() }
+                    #else
                     MainView()
+                    #endif
                 } else {
                     ProgressView()
                 }

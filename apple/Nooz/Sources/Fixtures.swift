@@ -64,4 +64,27 @@ struct FixturePicture: View {
         }
     }
 }
+
+/// The widgets at the sizes an iPhone gives them, since a test cannot reach the home screen.
+struct FixtureWidgets: View {
+    @EnvironmentObject private var model: Model
+    var body: some View {
+        ScrollView {
+            if let glance = model.glance {
+                VStack(spacing: 20) {
+                    HStack(spacing: 20) { framed(HeadlinesGlance(glance: glance, rows: 1), 158, 158); framed(LoomGlance(glance: glance, current: true), 158, 158) }
+                    framed(HeadlinesGlance(glance: glance, rows: 3), 338, 158)
+                    framed(LoomGlance(glance: glance, current: false), 338, 158)
+                    framed(HeadlinesGlance(glance: glance, rows: 5), 338, 354)
+                }
+                .padding(.vertical, 60)
+            }
+        }
+        .frame(maxWidth: .infinity).background(Color.gray.opacity(0.4))
+        .task { await model.add(address: "one.example/feed"); await model.refresh() }
+    }
+    private func framed(_ view: some View, _ width: Double, _ height: Double) -> some View {
+        view.padding(16).frame(width: width, height: height).background(model.field).clipShape(RoundedRectangle(cornerRadius: 22))
+    }
+}
 #endif

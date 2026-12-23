@@ -70,6 +70,11 @@ var answers = {
     v.spoken = Nooz.spoken(function (key, args) { return i18n.text(tag, key, args); }, v.woven, v.sources);
     return v;
   },
+  glance: function () {
+    var v = store.loom(now(), 1, 0, 'flowed');
+    var newest = store.stories({ limit: 6 }).map(function (s) { return { id: s.id, title: s.title, sourceTitle: s.sourceTitle, publishedAt: s.publishedAt }; });
+    return { at: now(), sources: v.sources, stories: newest, woven: v.woven, ease: Nooz.EASE };
+  },
   topicAt: function (woven, x, y) { return Nooz.topicAt(woven, x, y); },
   ease: function () { return Nooz.EASE; },
   lexicon: function () { return Nooz.LEXICON; },

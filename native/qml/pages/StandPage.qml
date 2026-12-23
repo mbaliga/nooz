@@ -61,7 +61,7 @@ FocusScope {
         // A first fetch fills the page as it goes; a later one waits, and so does one whose page is being read.
         if (app.session.refreshing && front.front !== null && (front.whole || front.contentY > 0)) return
         front.whole = !app.session.refreshing
-        front.front = app.session.frontPage(front.columns === 2 ? 2 : 3)
+        front.front = app.session.frontPage(front.columns === 1 ? 3 : front.columns === 2 ? 2 : 4)
     }
     function frontIds() {
         var f = front.front
@@ -119,6 +119,18 @@ FocusScope {
             onTextChanged: settle.restart()
             onAccepted: { settle.stop(); stand.query = text; list.forceActiveFocus() }
             Timer { id: settle; interval: 200; onTriggered: stand.query = field.text }
+        }
+    }
+
+    // The page goes under the masthead rather than being cut off by it.
+    Rectangle {
+        anchors { top: front.top; left: parent.left; right: parent.right }
+        z: 2
+        height: theme.dp(18)
+        visible: stand.fronted && front.contentY > 0
+        gradient: Gradient {
+            GradientStop { position: 0; color: theme.field }
+            GradientStop { position: 1; color: Qt.rgba(theme.field.r, theme.field.g, theme.field.b, 0) }
         }
     }
 

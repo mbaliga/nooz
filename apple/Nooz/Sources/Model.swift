@@ -1,6 +1,7 @@
 import NoozKit
 import SwiftUI
 import UIKit
+import WidgetKit
 
 /// What the screens show, and what they can ask for. The rules are in the engine.
 @MainActor
@@ -58,7 +59,12 @@ final class Model: ObservableObject {
     func start() async {
         guard engine == nil else { return }
         do {
-            let folder = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+            // Left out of iCloud's and the computer's backups, as the Android app is out of Google's: what is read here stays here.
+            var folder = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("Nooz", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            var kept = URLResourceValues()
+            kept.isExcludedFromBackup = true
+            try folder.setResourceValues(kept)
             var engine = try Engine(path: folder.appendingPathComponent("nooz.sqlite").path)
             #if DEBUG
             // The interface tests bring their own news, so that they do not depend on anyone's site.
@@ -151,7 +157,19 @@ final class Model: ObservableObject {
         await setFront()
     }
 
+    /// Leaves the widgets what they show, when it has changed.
+    private func leaveGlance() async {
+        guard let engine, !refreshing, var glance: Glance = try? await engine.call("glance") else { return }
+        glance.words = ["glance_nothing": tr("glance_nothing"), "glance_end_one": tr("glance_end_one"), "glance_end_many": tr("glance_end_many"),
+                        "loom_flowed_label": tr("loom_flowed_label"), "loom_read_label": tr("loom_read_label"), "loom_today": tr("loom_today")]
+        glance.theme = theme
+        self.glance = glance
+        if glance.write() { WidgetCenter.shared.reloadAllTimelines() }
+    }
+    private(set) var glance: Glance?
+
     private func setFront() async {
+        await leaveGlance()
         front = try? await engine?.call("front", images && !offline, frontColumns == 2 ? 2 : 3, frontColumns)
     }
 
@@ -195,6 +213,7 @@ final class Model: ObservableObject {
         let _: Int? = try? await engine.errand("keepForOffline", [keepOffline])
     }
 
+    func story(_ id: String) async -> Story? { try? await engine?.call("story", id) }
     func text(of story: Story) async -> [String] {
         guard let engine else { return [] }
         return (try? await engine.errand("article", [story.asArgument])) ?? []
@@ -316,7 +335,7 @@ final class Model: ObservableObject {
 
     // MARK: settings
 
-    func set(theme value: String) { theme = value; put("theme", value) }
+    func set(theme value: String) { theme = value; put("theme", value); Task { await leaveGlance() } }
     func set(font value: String) { font = value; put("font", value) }
     func set(textScale value: Double) { textScale = value; put("textScale", value) }
     func set(images value: Bool) { images = value; put("images", value); Task { await setFront() } }

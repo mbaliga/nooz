@@ -129,4 +129,10 @@ final class CoreLoopTests: XCTestCase {
         app.buttons["7 days"].tap()
         XCTAssertTrue(app.staticTexts["Reach"].exists)
     }
+
+    func testTheWidgets() {
+        start(["-widgets"])
+        XCTAssertTrue(any("End · the newest 5 from your 1 source").waitForExistence(timeout: 30))
+        picture("12-widgets")
+    }
 }

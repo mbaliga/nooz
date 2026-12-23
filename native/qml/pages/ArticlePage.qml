@@ -87,7 +87,7 @@ FocusScope {
                     return parts.join(" · ")
                 }
             }
-            Words { objectName: "title"; width: parent.width; font.family: theme.headline; size: 31 * Math.min(theme.textScale, 1.4); lineHeight: 1.05; text: page.story.title; Accessible.role: Accessible.Heading; Accessible.name: text }
+            Words { objectName: "title"; width: parent.width; font.family: theme.headline; size: 31 * Math.min(theme.textScale, 1.4); lineHeight: 0.86; text: page.story.title; Accessible.role: Accessible.Heading; Accessible.name: text }
             Words { width: parent.width; visible: text !== ""; dim: true; size: 14; text: page.story.author }
             Image {
                 readonly property bool wanted: page.story.image !== "" && app.session.pref("images", true) && !app.session.offline

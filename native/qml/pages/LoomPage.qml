@@ -54,14 +54,20 @@ FocusScope {
         }
         Item {
             width: parent.width
-            height: tabs.height
-            Flow {
-                id: tabs
-                anchors { left: parent.left; right: parent.right; leftMargin: theme.dp(4); rightMargin: theme.dp(4) }
+            height: spans.y + spans.height
+            Row {
+                id: views
+                anchors { left: parent.left; leftMargin: theme.dp(4) }
                 spacing: theme.dp(18)
                 Tab { objectName: "woven"; label: app.tr("loom_strip_label"); checked: !page.contrasted; onClicked: page.contrasted = false }
                 Tab { objectName: "contrast"; label: app.tr("loom_contrast"); checked: page.contrasted; onClicked: page.contrasted = true }
-                Item { width: Math.max(0, tabs.width - theme.dp(330)); height: 1 }
+            }
+            Row {
+                id: spans
+                // On the same line, unless a language's words are too long for that.
+                y: views.width + width + theme.dp(28) > parent.width ? views.height : 0
+                anchors { right: parent.right; rightMargin: theme.dp(4) }
+                spacing: theme.dp(18)
                 Tab { objectName: "span1"; label: app.tr("loom_day"); checked: page.span === 1; onClicked: page.span = 1 }
                 Tab { objectName: "span7"; label: app.tr("loom_week"); checked: page.span === 7; onClicked: page.span = 7 }
                 Tab { objectName: "span30"; label: app.tr("loom_month"); checked: page.span === 30; onClicked: page.span = 30 }
