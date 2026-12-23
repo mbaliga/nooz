@@ -63,13 +63,18 @@ jobs:
           set -o pipefail
           mkdir -p /tmp/shots
           failed=0
-          mkdir -p /tmp/samples
-          ( while true; do
-              echo "CPU $(date +%T) $(ps -Aro %cpu,comm | sed 1d | head -5 | awk '{n=split($0,a,"/"); print $1, a[n]}' | tr '\n' ';')"
-              pid=$(pgrep -x Nooz | tail -1 || true)
-              if [ -n "$pid" ]; then sample "$pid" 1 -mayDie -file "/tmp/samples/$(date +%H%M%S).txt" > /dev/null 2>&1; fi
-              sleep 5
-            done ) > /tmp/cpu.log 2>&1 &
+          # A simulator that has only just started keeps the whole machine busy for minutes with its own
+          # housekeeping, and a query of the app then times out. So: no indexing, one simulator at a time,
+          # and nothing is tested before the load has fallen.
+          sudo mdutil -a -i off > /dev/null || true
+          settle() {
+            for _ in $(seq 1 40); do
+              load="$(sysctl -n vm.loadavg | awk '{print int($2)}')"
+              [ "$load" -lt 6 ] && break
+              sleep 10
+            done
+            echo "load $(sysctl -n vm.loadavg), $(sysctl -n hw.ncpu) cores"
+          }
           for kind in iPhone iPad; do
             id="$(xcrun simctl list devices available -j | python3 -c "
           import json, sys
@@ -80,22 +85,14 @@ jobs:
                           print(d['udid']); sys.exit()")"
             echo "$kind $id"
             mkdir -p "/tmp/shots/$kind"
-            TEST_RUNNER_SHOTS="/tmp/shots/$kind" xcodebuild test-without-building -project apple/Nooz.xcodeproj -scheme Nooz \
-              -destination "id=$id" -derivedDataPath apple/build/dd | tee "apple/build/test-$kind.log" | grep -E "error:|Test Case|TEST|failed|^ +t = " || { tail -80 "apple/build/test-$kind.log"; failed=1; }
+            xcrun simctl bootstatus "$id" -b | tail -1
+            sleep 30
+            settle
+            TEST_RUNNER_SHOTS="/tmp/shots/$kind" xcodebuild test-without-building -project apple/Nooz.xcodeproj -scheme Nooz -parallel-testing-enabled NO \
+              -destination "id=$id" -derivedDataPath apple/build/dd | tee "apple/build/test-$kind.log" | grep -E "error:|Test Case|TEST|failed" || { tail -80 "apple/build/test-$kind.log"; failed=1; }
+            xcrun simctl shutdown "$id" || true
           done
           exit "$failed"
-      - name: What the app was doing
-        if: always()
-        run: |
-          set +e
-          cat /tmp/cpu.log
-          # Only the samples in which the main thread was not waiting for something to do.
-          for f in /tmp/samples/*.txt; do
-            awk '/com.apple.main-thread/{on=1} on&&/^ *$/{exit} on&&/Thread_/&&!/main-thread/{exit} on' "$f" > /tmp/main.txt
-            all=$(head -1 /tmp/main.txt | awk '{print $1}'); idle=$(grep -m1 "mach_msg2_trap" /tmp/main.txt | grep -oE "[0-9]+ mach_msg2_trap" | cut -d' ' -f1)
-            echo "SAMPLE $(basename "$f") main ${all:-0} idle ${idle:-0}"
-            if [ "${idle:-0}" -lt $(( ${all:-0} / 2 )) ]; then cut -c1-190 /tmp/main.txt | head -70; fi
-          done
       # For looking at the screens while they are being worked on. Off unless the repository
       # variable NOOZ_SHOTS is 1: pictures as text make a log that nobody reads.
       - name: Pictures of the screens, as text, to look at from the log
