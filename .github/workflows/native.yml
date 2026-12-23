@@ -67,8 +67,9 @@ jobs:
             docker run --rm -v "$PWD:/work" -w /work "ubuntu:$v" bash native/linux/install-check.sh || failed=1
           done
           exit "$failed"
+      # Off unless the repository variable NOOZ_SHOTS is 1, as in ios.yml.
       - name: Pictures of the screens, as text, to look at from the log
-        if: success() || failure()
+        if: (success() || failure()) && vars.NOOZ_SHOTS == '1'
         run: |
           shopt -s nullglob
           for f in native/qml-tests/shots/*.png; do echo "SHOT $(basename "$f")"; base64 -w 1000 "$f"; echo "END"; done

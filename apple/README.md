@@ -13,7 +13,7 @@ view, no third-party code, no account, no server of ours.
 | `Config/Identity.xcconfig` | The bundle id, `com.asoc.nooz`, and the version. No team, no signing |
 | `scripts/stage.sh` | Brings the core and the fonts in, from `native/` and the Android app |
 
-It does what `native/README.md` lists for the other two, with the system's own list, search, share sheet,
+It does what `native/README.md` lists for the other two, with the system's own list, share sheet,
 file picker, text sizes and split view. On an iPad the front page has the whole screen, and a story opens
 with the list beside it. It fetches only while it is open. Its database is left out of backups, as the
 Android app's is.

@@ -41,7 +41,8 @@ struct Passage: UIViewRepresentable {
         for mark in marks where mark.end <= set.length {
             set.addAttributes([.underlineStyle: NSUnderlineStyle.thick.rawValue, .underlineColor: Model.mark], range: NSRange(location: mark.start, length: mark.end - mark.start))
         }
-        if view.attributedText != set { view.attributedText = set }
+        // Compared with what was given, not with what UIKit made of it, which is never quite the same.
+        if context.coordinator.given != set { context.coordinator.given = set; view.attributedText = set }
         // A finger can be put on a word; for VoiceOver each mark is an action instead.
         view.accessibilityCustomActions = marks.map { mark in
             UIAccessibilityCustomAction(name: describe(mark)) { _ in press(mark); return true }
@@ -55,6 +56,7 @@ struct Passage: UIViewRepresentable {
 
     final class Coordinator: NSObject, UITextViewDelegate, UIGestureRecognizerDelegate {
         var passage: Passage?
+        var given: NSAttributedString?
 
         @objc func tapped(_ tap: UITapGestureRecognizer) {
             guard let passage, let view = tap.view as? UITextView else { return }
@@ -95,6 +97,7 @@ struct AnswerView: View {
     @State private var meaning: Meaning?
     @State private var looked = false
     @State private var canRewrite = false
+    @State private var height = PresentationDetent.medium
     @State private var rewriting = false
     @State private var rewrite: (from: String, to: String?)?
 
@@ -115,7 +118,7 @@ struct AnswerView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(model.tr("onboarding_done")) { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.medium, .large], selection: $height)
         .task { canRewrite = await Neutral.canRewrite() }
     }
 
@@ -148,7 +151,7 @@ struct AnswerView: View {
                 Text(model.tr("lens_no_rewrite")).font(.hyle(15)).foregroundStyle(.secondary).padding(.top, 8)
             }
         } else if canRewrite {
-            Button { Task { rewriting = true; rewrite = await model.rewrite(mark, in: paragraphs[mark.paragraph]); rewriting = false } } label: {
+            Button { Task { rewriting = true; rewrite = await model.rewrite(mark, in: paragraphs[mark.paragraph]); rewriting = false; if rewrite?.to != nil { height = .large } } } label: {
                 if rewriting { ProgressView() } else { Text(model.tr("defuse_suggest")) }
             }
             .buttonStyle(.bordered).disabled(rewriting).padding(.top, 8)
