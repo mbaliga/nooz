@@ -20,7 +20,7 @@ struct MainView: View {
             if size == .regular {
                 NavigationSplitView(columnVisibility: $columns) {
                     // Rows that are pressed, not a selection: a selection that changes empties the stack beside it.
-                    StandView(chosen: current?.id, title: "Nooz", sheet: $sheet) { open($0, among: model.stories) }
+                    StandView(chosen: current?.id, title: "Nooz", beside: true, sheet: $sheet) { open($0, among: model.stories) }
                         .toolbar { if columns != .detailOnly { actions } }
                         .navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 480)
                 } detail: { stack }
@@ -130,6 +130,7 @@ struct StandView: View {
     /// The story beside the list, where there is one.
     let chosen: String?
     let title: String
+    var beside = false
     @Binding var sheet: MainView.Sheet?
     let open: (Story) -> Void
 
@@ -137,6 +138,7 @@ struct StandView: View {
         List {
             if model.held > 0 {
                 Section {
+                    if beside { SearchField() }
                     Button { sheet = .loom } label: { FlowBar(flow: model.today) }.buttonStyle(.plain)
                     TopicChips()
                     if let line = model.status { Text(line).font(.hyle(13, relativeTo: .footnote)).foregroundStyle(.secondary) }
@@ -161,8 +163,33 @@ struct StandView: View {
         .overlay { if model.stories.isEmpty { Nothing(sheet: $sheet) } }
         .overlay(alignment: .top) { if model.refreshing { ProgressView(value: Double(model.landed), total: Double(max(1, model.total))) } }
         .refreshable { await model.refresh() }
-        .searchable(text: $model.query, prompt: model.tr("list_search"))
+        .modifier(Search(on: !beside))
         .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// The system's search field, where the list has the screen to itself.
+private struct Search: ViewModifier {
+    @EnvironmentObject private var model: Model
+    let on: Bool
+    func body(content: Content) -> some View {
+        if on { content.searchable(text: $model.query, prompt: model.tr("list_search")) } else { content }
+    }
+}
+
+/// Beside a story the system draws its field over the title, so the list brings its own.
+private struct SearchField: View {
+    @EnvironmentObject private var model: Model
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+            TextField(model.tr("list_search"), text: $model.query).font(.hyle(16)).autocorrectionDisabled().submitLabel(.search).accessibilityIdentifier("search")
+            if !model.query.isEmpty {
+                Button { model.query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }.buttonStyle(.plain).accessibilityLabel(model.tr("list_clear"))
+            }
+        }
+        .frame(minHeight: 44)
+        .overlay(alignment: .bottom) { Rectangle().fill(.quaternary).frame(height: 1) }
     }
 }
 

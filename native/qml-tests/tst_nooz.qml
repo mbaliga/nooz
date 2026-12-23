@@ -488,7 +488,11 @@ Item {
             picture("e2-history")
             root.width = 1180
             root.height = 820
-            find("front").contentY = 0
+            // Under the lead, not in a column of its own: the eye finds it after the first story.
+            tryVerify(function () { return find("front").columns === 3 })
+            compare(find("history").y, find("lead").height)
+            compare(find("history").width, find("lead").width)
+            find("front").contentY = 360
             picture("e3-history-wide")
         }
 

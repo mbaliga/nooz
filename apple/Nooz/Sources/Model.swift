@@ -68,7 +68,7 @@ final class Model: ObservableObject {
             var engine = try Engine(path: folder.appendingPathComponent("nooz.sqlite").path)
             #if DEBUG
             // The interface tests bring their own news, so that they do not depend on anyone's site.
-            if ProcessInfo.processInfo.arguments.contains("-fixtures") {
+            if Fixtures.on {
                 engine = try Engine(path: ":memory:", network: Fixtures())
                 try await engine.tell("set", "todayInHistory", true)
                 if ProcessInfo.processInfo.arguments.contains("-dark") { try await engine.tell("set", "theme", "dark") }

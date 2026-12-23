@@ -94,6 +94,7 @@ struct AnswerView: View {
     @State private var chosen: Mark?    // from the list
     @State private var meaning: Meaning?
     @State private var looked = false
+    @State private var canRewrite = false
     @State private var rewriting = false
     @State private var rewrite: (from: String, to: String?)?
 
@@ -115,6 +116,7 @@ struct AnswerView: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(model.tr("onboarding_done")) { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
+        .task { canRewrite = await Neutral.canRewrite() }
     }
 
     @ViewBuilder private var list: some View {
@@ -145,7 +147,7 @@ struct AnswerView: View {
             } else {
                 Text(model.tr("lens_no_rewrite")).font(.hyle(15)).foregroundStyle(.secondary).padding(.top, 8)
             }
-        } else if Neutral.isAvailable {
+        } else if canRewrite {
             Button { Task { rewriting = true; rewrite = await model.rewrite(mark, in: paragraphs[mark.paragraph]); rewriting = false } } label: {
                 if rewriting { ProgressView() } else { Text(model.tr("defuse_suggest")) }
             }

@@ -39,6 +39,19 @@ final class CoreLoopTests: XCTestCase {
         app.navigationBars["Sources"].buttons["Done"].tap()
         XCTAssertTrue(story("Harbour reopens").waitForExistence(timeout: 10))
     }
+    /// From the count over the article to one of the words it counts.
+    private func ask(_ count: XCUIElement, _ word: String) {
+        count.tap()
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", word)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(app.buttons["Stop marking it"].waitForExistence(timeout: 5))
+    }
+    private func done() {
+        app.buttons["Done"].firstMatch.tap()
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["Stop marking it"])
+        wait(for: [gone], timeout: 5)
+    }
     private func back() { app.navigationBars.buttons.element(boundBy: 0).tap() }
 
     func testTheCoreLoop() {
@@ -56,7 +69,7 @@ final class CoreLoopTests: XCTestCase {
 
         // On an iPad the list is beside the story by now.
         if isPhone { back(); app.buttons["All stories, newest first"].firstMatch.tap() }
-        let search = app.searchFields.firstMatch
+        let search = isPhone ? app.searchFields.firstMatch : app.textFields["search"]
         if !search.waitForExistence(timeout: 3) { app.swipeDown() }
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         picture("5-list")
@@ -89,26 +102,32 @@ final class CoreLoopTests: XCTestCase {
         let count = app.buttons["4 charged words"]
         XCTAssertTrue(count.waitForExistence(timeout: 5))
         picture("7-lens")
-        count.tap()
-        let slammed = app.buttons.matching(NSPredicate(format: "label CONTAINS 'slammed'")).firstMatch
-        XCTAssertTrue(slammed.waitForExistence(timeout: 5))
-        slammed.tap()
-        XCTAssertTrue(app.staticTexts["Loaded verb"].waitForExistence(timeout: 5))
+        ask(count, "slammed")
+        XCTAssertTrue(app.staticTexts["Loaded verb"].exists)
         picture("8-mark")
-        // Where the machine has Apple's model, it is asked; what matters is that an answer is shown, one way or the other.
         let suggest = app.buttons["Suggest a neutral rewrite"]
-        if suggest.exists {
-            suggest.tap()
-            let end = Date().addingTimeInterval(60)
-            let proposed = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Proposed'")).firstMatch, none = app.staticTexts["No plainer wording that keeps every fact came back."]
-            while !proposed.exists, !none.exists, Date() < end { Thread.sleep(forTimeInterval: 1) }
-            XCTAssertTrue(proposed.exists || none.exists)
-            app.swipeUp()
-            picture("8b-rewrite")
-        }
-        let stop = app.buttons["Stop marking it"]
-        for _ in 0..<3 where !stop.isHittable { app.swipeUp() }
-        stop.tap()
+        XCTAssertTrue(suggest.waitForExistence(timeout: 5))
+        suggest.tap()
+        XCTAssertTrue(any("the minister criticised the so-called reform").waitForExistence(timeout: 10))
+        picture("8b-rewrite")
+        done()
+
+        // A wording that brings a number of its own is not shown.
+        ask(count, "critics say")
+        XCTAssertTrue(suggest.waitForExistence(timeout: 5))
+        suggest.tap()
+        XCTAssertTrue(app.staticTexts["No plainer wording that keeps every fact came back."].waitForExistence(timeout: 10))
+        XCTAssertFalse(any("40 critics").exists)
+        done()
+
+        // This one goes to whatever model the machine has. It may take its time or say no, but the app goes on answering.
+        ask(count, "utterly")
+        XCTAssertTrue(suggest.waitForExistence(timeout: 5))
+        suggest.tap()
+        done()
+
+        ask(count, "slammed")
+        app.buttons["Stop marking it"].tap()
         XCTAssertTrue(app.buttons["3 charged words"].waitForExistence(timeout: 5))
 
         // The first line begins "Paragraph 1 of the whole story: the minister": a double tap chooses a word.

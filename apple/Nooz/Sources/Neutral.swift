@@ -6,7 +6,15 @@ import FoundationModels
 /// A plainer wording from Apple's own model on the device (iOS 26, with Apple Intelligence on).
 /// Nothing leaves the device, and what comes back is checked before it is shown: see `Model.rewrite`.
 enum Neutral {
-    static var isAvailable: Bool {
+    /// Asked away from the main thread: the answer comes from another process, which may be busy.
+    static func canRewrite() async -> Bool {
+        #if DEBUG
+        if Fixtures.on { return true }
+        #endif
+        return isAvailable
+    }
+
+    private static var isAvailable: Bool {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) { return SystemLanguageModel.default.isAvailable }
         #endif
@@ -18,6 +26,9 @@ enum Neutral {
         + "Never add, drop, or change any fact, number, named entity, or negation. Output only the rewritten sentence."
 
     static func rewrite(_ sentence: String, phrase: String) async -> String? {
+        #if DEBUG
+        if Fixtures.on, let plain = Fixtures.rewrites[phrase] { return sentence.replacingOccurrences(of: phrase, with: plain) }
+        #endif
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *), isAvailable {
             // News is about hard things, and this only rewords what the reader already has in front of them.

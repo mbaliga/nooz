@@ -6,6 +6,10 @@ import SwiftUI
 /// A day's news from two papers that do not exist, and what else the app may ask for, for the
 /// interface tests. Not in a release build.
 struct Fixtures: Network {
+    static let on = ProcessInfo.processInfo.arguments.contains("-fixtures")
+    /// What Apple's model might say of a word, and one that loses a fact and must not be shown. Any other word goes to the model.
+    static let rewrites = ["slammed": "criticised", "critics say": "40 critics say"]
+
     private static let stories: [(title: String, summary: String, hours: Double)] = [
         ("Harbour reopens after the longest storm in a decade", "Ferries sailed at dawn with fishing boats behind them. The port expects the backlog to clear by Friday.", 0.1),
         ("Parliament votes on the budget", "The minister spoke for an hour before the vote. Two states have said they will challenge it.", 0.2),
