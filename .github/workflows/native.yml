@@ -15,6 +15,7 @@ on:
       - 'web/i18n/index.json'
       - 'i18n/strings/**'
       - 'core/model/src/main/**/Starters.kt'
+      - 'core/model/src/main/**/BiasLexicon.kt'
       - 'core/data/src/test/**/ArticleExtractorTest.kt'
       - '.github/workflows/native.yml'
   pull_request:
@@ -25,6 +26,7 @@ on:
       - 'web/i18n/index.json'
       - 'i18n/strings/**'
       - 'core/model/src/main/**/Starters.kt'
+      - 'core/model/src/main/**/BiasLexicon.kt'
       - 'core/data/src/test/**/ArticleExtractorTest.kt'
       - '.github/workflows/native.yml'
 

@@ -170,7 +170,7 @@ final class Model: ObservableObject {
 
     private func setFront() async {
         await leaveGlance()
-        front = try? await engine?.call("front", images && !offline, frontColumns == 2 ? 2 : 3, frontColumns)
+        front = try? await engine?.call("front", images && !offline, [1: 3, 2: 2][frontColumns] ?? 4, frontColumns)
     }
 
     /// Offline, fetching, or what a fetch could not get, when there is any of that to say.

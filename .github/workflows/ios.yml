@@ -11,12 +11,16 @@ on:
       - 'apple/**'
       - 'native/src/**'
       - 'native/i18n/**'
+      - 'core/model/src/main/**/Starters.kt'
+      - 'core/model/src/main/**/BiasLexicon.kt'
       - '.github/workflows/ios.yml'
   pull_request:
     paths:
       - 'apple/**'
       - 'native/src/**'
       - 'native/i18n/**'
+      - 'core/model/src/main/**/Starters.kt'
+      - 'core/model/src/main/**/BiasLexicon.kt'
       - '.github/workflows/ios.yml'
   workflow_dispatch:
 
