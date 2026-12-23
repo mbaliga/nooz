@@ -63,13 +63,6 @@ jobs:
           set -o pipefail
           mkdir -p /tmp/shots
           failed=0
-          mkdir -p /tmp/samples
-          ( while true; do
-              echo "CPU $(date +%T) $(ps -Aro %cpu,comm | sed 1d | head -5 | awk '{n=split($0,a,"/"); print $1, a[n]}' | tr '\n' ';')"
-              pid=$(pgrep -x Nooz | tail -1 || true)
-              if [ -n "$pid" ] && [ "$(ps -o %cpu= -p "$pid" | cut -d. -f1 | tr -d ' ')" -gt 60 ]; then sample "$pid" 2 -file "/tmp/samples/$(date +%H%M%S).txt" > /dev/null 2>&1; fi
-              sleep 4
-            done ) > /tmp/cpu.log 2>&1 &
           for kind in iPhone iPad; do
             id="$(xcrun simctl list devices available -j | python3 -c "
           import json, sys
@@ -81,16 +74,14 @@ jobs:
             echo "$kind $id"
             mkdir -p "/tmp/shots/$kind"
             TEST_RUNNER_SHOTS="/tmp/shots/$kind" xcodebuild test-without-building -project apple/Nooz.xcodeproj -scheme Nooz \
-              -destination "id=$id" -derivedDataPath apple/build/dd | tee "apple/build/test-$kind.log" | grep -E "error:|Test Case|TEST|failed|^ +t = " || { tail -80 "apple/build/test-$kind.log"; failed=1; }
+              -destination "id=$id" -derivedDataPath apple/build/dd | tee "apple/build/test-$kind.log" | grep -E "error:|Test Case|TEST|failed" || { tail -80 "apple/build/test-$kind.log"; failed=1; }
           done
           exit "$failed"
       # For looking at the screens while they are being worked on. Off unless the repository
       # variable NOOZ_SHOTS is 1: pictures as text make a log that nobody reads.
       - name: Pictures of the screens, as text, to look at from the log
-        if: always()
+        if: always() && vars.NOOZ_SHOTS == '1'
         run: |
-          cat /tmp/cpu.log
-          for f in /tmp/samples/*.txt; do echo "SAMPLE $f"; grep -A45 "Thread_.*main-thread\|com.apple.main-thread" "$f" | cut -c1-170 | head -60; done
           for f in /tmp/shots/*/*.png; do
             [ -f "$f" ] || continue
             sips -s format jpeg -s formatOptions 60 -Z 900 "$f" --out /tmp/shot.jpg > /dev/null
