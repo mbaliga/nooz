@@ -28,12 +28,7 @@ struct ArticleView: View {
                 if loading {
                     HStack { ProgressView(); Text(model.tr("reader_fetching")).foregroundStyle(.secondary) }
                 } else {
-                    ForEach(Array((paragraphs.isEmpty ? [story.summary] : paragraphs).enumerated()), id: \.offset) { index, paragraph in
-                        Passage(text: paragraph, marks: model.lens ? marks.filter { $0.paragraph == index } : [], font: model.readingFace(18), spacing: 7 * model.textScale,
-                                define: model.dictionary?.id.isEmpty == false ? { model.tr("lens_define_word", $0) } : nil,
-                                press: { question = .mark($0) }, look: { question = .word($0) }, describe: { $0.text + ". " + model.tr("lens_" + $0.category) })
-                            .id("\(index) \(typeSize)")
-                    }
+                    ForEach(shown.indices, id: \.self) { passage($0) }
                     if paragraphs.isEmpty {
                         Text(model.tr(model.offline ? "offline_no_text" : "reader_no_text_here")).font(.hyle(15)).foregroundStyle(.secondary)
                     } else {
@@ -78,6 +73,20 @@ struct ArticleView: View {
         .onChange(of: model.lensOff) { _ in Task { marks = await model.marks(in: paragraphs) } }
         .onChange(of: model.lensOwn) { _ in Task { marks = await model.marks(in: paragraphs) } }
         .sheet(item: $question) { AnswerView(question: $0, marks: marks, paragraphs: paragraphs).environmentObject(model) }
+    }
+
+    private var shown: [String] { paragraphs.isEmpty ? [story.summary] : paragraphs }
+
+    private func passage(_ index: Int) -> some View {
+        let own: [Mark] = model.lens && !paragraphs.isEmpty ? marks.filter { $0.paragraph == index } : []
+        let define: ((String) -> String)? = model.dictionary?.id.isEmpty == false ? { word in model.tr("lens_define_word", word) } : nil
+        return Passage(
+            text: shown[index], marks: own, font: model.readingFace(18), spacing: 7 * model.textScale, define: define,
+            press: { mark in question = .mark(mark) },
+            look: { word in question = .word(word) },
+            describe: { mark in mark.text + ". " + model.tr("lens_" + mark.category) }
+        )
+        .id("\(index) \(typeSize)")
     }
 
     /// How many marks there are, and a way to each of them that needs no aim.

@@ -22,35 +22,9 @@ struct FrontView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-                    Spacer()
-                    Text(model.tr(model.sources.count == 1 ? "loom_source_one" : "loom_source_many", model.sources.count))
-                }
-                .font(.hyle(13, relativeTo: .footnote)).foregroundStyle(.secondary).padding(.vertical, 8)
-                VStack(spacing: 2) { Rectangle().frame(height: 1.5); Rectangle().frame(height: 1) }.accessibilityHidden(true)
-                if !model.today.isEmpty { Button(action: openLoom) { FlowBar(flow: model.today) }.buttonStyle(.plain).padding(.top, 12) }
-                if let line = model.status { Text(line).font(.hyle(13, relativeTo: .footnote)).foregroundStyle(.secondary).padding(.top, 6) }
-
-                if columns == 3 {
-                    HStack(alignment: .top, spacing: gutter / 2) {
-                        lead(42).frame(width: one * 2 + gutter)
-                        Rectangle().fill(.quaternary).frame(width: 1).padding(.top, 14)
-                        VStack(alignment: .leading, spacing: 0) { seconds; almanac }.frame(width: one)
-                    }
-                } else {
-                    lead(columns == 2 ? 38 : 31)
-                    if columns == 2 { HStack(alignment: .top, spacing: gutter) { seconds } } else { seconds }
-                    almanac
-                }
-
-                HStack(alignment: .top, spacing: gutter) {
-                    ForEach(Array(front.columns.enumerated()), id: \.offset) { _, column in
-                        VStack(alignment: .leading, spacing: 18) { ForEach(column) { section($0) } }.frame(width: one, alignment: .leading)
-                    }
-                }
-                .padding(.top, 14)
-
+                dateline
+                top
+                topics
                 VStack(spacing: 14) {
                     Text(model.tr("front_end", front.shown, front.total)).font(.hyle(13, relativeTo: .footnote)).foregroundStyle(.secondary)
                     Button(model.tr("front_all"), action: openAll).buttonStyle(.bordered)
@@ -66,6 +40,43 @@ struct FrontView: View {
         .refreshable { await model.refresh() }
         .overlay(alignment: .top) { if model.refreshing { ProgressView(value: Double(model.landed), total: Double(max(1, model.total))) } }
         .accessibilityIdentifier("front")
+    }
+
+    @ViewBuilder private var dateline: some View {
+        HStack {
+            Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+            Spacer()
+            Text(model.tr(model.sources.count == 1 ? "loom_source_one" : "loom_source_many", model.sources.count))
+        }
+        .font(.hyle(13, relativeTo: .footnote)).foregroundStyle(.secondary).padding(.vertical, 8)
+        VStack(spacing: 2) { Rectangle().frame(height: 1.5); Rectangle().frame(height: 1) }.accessibilityHidden(true)
+        if !model.today.isEmpty { Button(action: openLoom) { FlowBar(flow: model.today) }.buttonStyle(.plain).padding(.top, 12) }
+        if let line = model.status { Text(line).font(.hyle(13, relativeTo: .footnote)).foregroundStyle(.secondary).padding(.top, 6) }
+    }
+
+    /// The lead, with the next stories and the almanac beside it where there is room.
+    @ViewBuilder private var top: some View {
+        if columns == 3 {
+            HStack(alignment: .top, spacing: gutter / 2) {
+                lead(42).frame(width: one * 2 + gutter)
+                Rectangle().fill(.quaternary).frame(width: 1).padding(.top, 14)
+                VStack(alignment: .leading, spacing: 0) { seconds; almanac }.frame(width: one)
+            }
+        } else {
+            lead(columns == 2 ? 38 : 31)
+            if columns == 2 { HStack(alignment: .top, spacing: gutter) { seconds } } else { seconds }
+            almanac
+        }
+
+    }
+
+    private var topics: some View {
+        HStack(alignment: .top, spacing: gutter) {
+            ForEach(front.columns.indices, id: \.self) { n in
+                VStack(alignment: .leading, spacing: 18) { ForEach(front.columns[n]) { section($0) } }.frame(width: one, alignment: .leading)
+            }
+        }
+        .padding(.top, 14)
     }
 
     private func lead(_ size: Double) -> some View { FrontStory(story: front.lead, size: size, pictured: true, deck: 4) { open(front.lead) } }

@@ -37,6 +37,7 @@ Press {
             objectName: "headline"
             width: parent.width
             topPadding: story.pictured ? theme.dp(6) : 0
+            bottomPadding: theme.dp(story.size * 0.16)
             text: story.item ? story.item.title : ""
             textFormat: Text.PlainText
             wrapMode: Text.Wrap

@@ -2582,6 +2582,17 @@ respect as the CI-caught log above.
   walks the core loop on an iPhone and an iPad simulator, and archives an unsigned device build. Not
   proven: anything on a device, and the network beyond a stand-in for it. Signing, TestFlight and the
   store need the owner's Apple account.
+- **D73 — The native apps get what makes Nooz Nooz (2026-12-23).** On all four devices, over the same core:
+  a front page in place of a plain list as the first view; the lens, whose word lists are read out of
+  `BiasLexicon.kt` at build time and whose tests are the Android ones; the Loom by day, 7 and 30 days, with
+  Contrast; Today in History and the dictionary, both off until asked for. The front page's rule is stated in
+  `native/src/front.mjs`; it follows the Stand's faces, bar and rules, and it is this build's design, not one of
+  the owner's mocks. On iPhone and iPad also a neutral rewrite by Apple's on-device model behind the fidelity
+  guard, and two widgets that hold to `docs/widgets.md`. `ios.yml` moved to Xcode 26, the oldest the App Store
+  takes. The iOS database is left out of backups, to match Android's `allowBackup="false"`; the cost is that a
+  new phone starts without it. Left out on purpose: Flash, Cast, translation, the globe. Not proven: anything on
+  a device, a widget on a real home screen, what Apple's model writes, and Wikipedia's and GitHub's real answers
+  through the apps.
 
 ## Spike K1: Room-KMP + FTS4 on a desktop JVM (CONTAINER-BUILD-ONLY, linux-x64 JVM)
 Throwaway, in `desktop/spikes/room-fts/` (standalone build; not in the root build, not
