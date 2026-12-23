@@ -164,9 +164,12 @@ final class Model: ObservableObject {
                         "loom_flowed_label": tr("loom_flowed_label"), "loom_read_label": tr("loom_read_label"), "loom_today": tr("loom_today")]
         glance.theme = theme
         self.glance = glance
-        if glance.write() { WidgetCenter.shared.reloadAllTimelines() }
+        // A file and a word to another process: neither is worth holding a page up for.
+        let ready = glance
+        Self.widgets.async { if ready.write() { WidgetCenter.shared.reloadAllTimelines() } }
     }
     private(set) var glance: Glance?
+    private static let widgets = DispatchQueue(label: "nooz.widgets", qos: .utility)
 
     private func setFront() async {
         await leaveGlance()

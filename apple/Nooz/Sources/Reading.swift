@@ -42,7 +42,7 @@ struct Passage: UIViewRepresentable {
             set.addAttributes([.underlineStyle: NSUnderlineStyle.thick.rawValue, .underlineColor: Model.mark], range: NSRange(location: mark.start, length: mark.end - mark.start))
         }
         // Compared with what was given, not with what UIKit made of it, which is never quite the same.
-        if context.coordinator.given != set { context.coordinator.given = set; view.attributedText = set }
+        if context.coordinator.given != set { context.coordinator.given = set; context.coordinator.heights = [:]; view.attributedText = set }
         // A finger can be put on a word; for VoiceOver each mark is an action instead.
         view.accessibilityCustomActions = marks.map { mark in
             UIAccessibilityCustomAction(name: describe(mark)) { _ in press(mark); return true }
@@ -51,12 +51,17 @@ struct Passage: UIViewRepresentable {
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
         guard let width = proposal.width, width.isFinite, width > 0 else { return nil }
-        return CGSize(width: width, height: uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height)
+        // Measured once for each width: measuring makes a text view lay itself out again, which asks for its size again.
+        if let known = context.coordinator.heights[width] { return CGSize(width: width, height: known) }
+        let height = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        context.coordinator.heights[width] = height
+        return CGSize(width: width, height: height)
     }
 
     final class Coordinator: NSObject, UITextViewDelegate, UIGestureRecognizerDelegate {
         var passage: Passage?
         var given: NSAttributedString?
+        var heights: [CGFloat: CGFloat] = [:]
 
         @objc func tapped(_ tap: UITapGestureRecognizer) {
             guard let passage, let view = tap.view as? UITextView else { return }
