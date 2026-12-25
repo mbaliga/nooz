@@ -7,7 +7,7 @@
 
   Edit the JSON and re-run the generator. Keys absent here fall back to
   values/strings.xml, per key, so a partial translation is safe to ship.
-  374 of 395 strings translated.
+  374 of 438 strings translated.
 -->
 <resources>
 
@@ -249,8 +249,9 @@
     <string name="settings_your_data">I tuoi dati</string>
     <string name="settings_your_data_body">Esporta tutto in JSON aperto: preferenze, la tua regione e i tuoi argomenti, le tue fonti, i tuoi ritagli e il registro approssimativo di lettura. Solo in locale; le chiavi API non sono mai incluse.</string>
     <string name="settings_about">Informazioni</string>
-    <string name="settings_about_body">Nooz è un lettore di notizie il cui tema è l’omissione: che cosa è stato lasciato fuori. È fatto da mdhv.xyz, un piccolo studio di app quiete e concentrate.</string>
-    <string name="settings_visit_studio">Visita mdhv.xyz</string>
+    <string name="settings_about_body">Nooz è un lettore di notizie il cui tema è l’omissione: che cosa è stato lasciato fuori. È fatto da A System of Cells, un piccolo studio di app quiete e concentrate.</string>
+    <string name="settings_visit_studio">Visita asystemofcells.com</string>
+    <string name="settings_privacy_policy">Informativa sulla privacy</string>
     <string name="settings_view_source">Vedi il codice su GitHub</string>
     <string name="settings_contact">Contattaci</string>
     <string name="settings_more_from_studio">Altro dallo studio</string>
@@ -269,7 +270,6 @@
     <string name="search_clear">Cancella la ricerca</string>
     <string name="clippings_screen_title">RITAGLI</string>
     <string name="clippings_none_yet">Ancora nessun ritaglio</string>
-    <string name="clippings_open_in_browser">Apri l’articolo nel browser</string>
     <string name="flash_coming_soon">Presto: le notizie di oggi in 10 parole o meno, appena l’intelligenza sul dispositivo sarà pronta.</string>
     <string name="flash_tap_to_compress">Tocca per comprimere le notizie di oggi in 10 parole o meno</string>
     <string name="flash_compressing">Compressione delle notizie di oggi…</string>

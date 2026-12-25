@@ -7,7 +7,7 @@
 
   Edit the JSON and re-run the generator. Keys absent here fall back to
   values/strings.xml, per key, so a partial translation is safe to ship.
-  374 of 395 strings translated.
+  374 of 438 strings translated.
 -->
 <resources>
 
@@ -249,8 +249,9 @@
     <string name="settings_your_data">आपका डेटा</string>
     <string name="settings_your_data_body">सब कुछ खुले JSON में निर्यात करें: वरीयताएँ, आपका क्षेत्र और विषय, आपके स्रोत, आपकी कतरनें, और मोटा पठन-लेखा। सिर्फ़ आपके डिवाइस पर; API कुंजियाँ कभी शामिल नहीं होतीं।</string>
     <string name="settings_about">परिचय</string>
-    <string name="settings_about_body">Nooz एक समाचार रीडर है जिसका विषय है लोप: क्या छूट गया। इसे mdhv.xyz बनाता है, शांत और एकाग्र ऐप्स का एक छोटा स्टूडियो।</string>
-    <string name="settings_visit_studio">mdhv.xyz देखें</string>
+    <string name="settings_about_body">Nooz एक समाचार रीडर है जिसका विषय है लोप: क्या छूट गया। इसे A System of Cells बनाता है, शांत और एकाग्र ऐप्स का एक छोटा स्टूडियो।</string>
+    <string name="settings_visit_studio">asystemofcells.com देखें</string>
+    <string name="settings_privacy_policy">निजता नीति</string>
     <string name="settings_view_source">GitHub पर स्रोत देखें</string>
     <string name="settings_contact">हमसे संपर्क करें</string>
     <string name="settings_more_from_studio">स्टूडियो से और</string>
@@ -269,7 +270,6 @@
     <string name="search_clear">खोज साफ़ करें</string>
     <string name="clippings_screen_title">कतरनें</string>
     <string name="clippings_none_yet">अभी कोई कतरन नहीं</string>
-    <string name="clippings_open_in_browser">लेख ब्राउज़र में खोलें</string>
     <string name="flash_coming_soon">जल्द ही: आज की ख़बरें 10 या उससे कम शब्दों में, जैसे ही ऑन-डिवाइस बुद्धिमत्ता तैयार होगी।</string>
     <string name="flash_tap_to_compress">आज की ख़बरें 10 या उससे कम शब्दों में समेटने के लिए टैप करें</string>
     <string name="flash_compressing">आज की ख़बरें समेटी जा रही हैं…</string>

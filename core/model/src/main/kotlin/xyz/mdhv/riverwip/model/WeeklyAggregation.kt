@@ -13,7 +13,9 @@ object WeeklyAggregator {
      * [WeeklyAggregate] per period they touch. A read event whose item isn't in
      * [items] is skipped (its source may since have been disabled/removed —
      * counting it would violate the "reads are drawn from the stream" invariant
-     * that [RiverAnalysis.decompose] relies on for exactness).
+     * that [RiverAnalysis.decompose] relies on for exactness). A story counts
+     * once in a period however often it was opened: the figure is stories
+     * opened, not openings.
      */
     fun aggregate(
         items: List<Item>,
@@ -30,9 +32,11 @@ object WeeklyAggregator {
             sourceByPeriod.getOrPut(period) { HashMap() }.merge(item.sourceId, 1, Int::plus)
         }
         val readByPeriod = HashMap<Long, MutableMap<String, Int>>()
+        val counted = HashSet<Pair<Long, String>>()
         for (ev in readEvents) {
             val item = itemsById[ev.itemId] ?: continue
             val period = WeekBucketing.periodStart(ev.openedAt, periodDays)
+            if (!counted.add(period to ev.itemId)) continue
             val topic = Classifier.dominantTopic(item.topics)
             readByPeriod.getOrPut(period) { HashMap() }.merge(topic.key, 1, Int::plus)
         }

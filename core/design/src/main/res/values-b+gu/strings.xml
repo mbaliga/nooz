@@ -7,7 +7,7 @@
 
   Edit the JSON and re-run the generator. Keys absent here fall back to
   values/strings.xml, per key, so a partial translation is safe to ship.
-  374 of 395 strings translated.
+  374 of 438 strings translated.
 -->
 <resources>
 
@@ -249,8 +249,9 @@
     <string name="settings_your_data">તમારો ડેટા</string>
     <string name="settings_your_data_body">બધું ખુલ્લા JSON તરીકે નિકાસ કરો: પસંદગીઓ, તમારો પ્રદેશ અને વિષયો, તમારા સ્રોતો, તમારી કાપલીઓ, અને સ્થૂળ વાચન-નોંધ. ફક્ત સ્થાનિક; API ચાવીઓ ક્યારેય સામેલ થતી નથી.</string>
     <string name="settings_about">પરિચય</string>
-    <string name="settings_about_body">Nooz એ સમાચાર વાચક છે જેનો વિષય છે લોપ: શું છૂટી ગયું. તેને બનાવે છે mdhv.xyz, શાંત અને એકાગ્ર ઍપ્સનો એક નાનો સ્ટુડિયો.</string>
-    <string name="settings_visit_studio">mdhv.xyz જુઓ</string>
+    <string name="settings_about_body">Nooz એ સમાચાર વાચક છે જેનો વિષય છે લોપ: શું છૂટી ગયું. તેને બનાવે છે A System of Cells, શાંત અને એકાગ્ર ઍપ્સનો એક નાનો સ્ટુડિયો.</string>
+    <string name="settings_visit_studio">asystemofcells.com જુઓ</string>
+    <string name="settings_privacy_policy">ગોપનીયતા નીતિ</string>
     <string name="settings_view_source">GitHub પર સ્રોત જુઓ</string>
     <string name="settings_contact">અમારો સંપર્ક કરો</string>
     <string name="settings_more_from_studio">સ્ટુડિયોમાંથી વધુ</string>
@@ -269,7 +270,6 @@
     <string name="search_clear">શોધ ભૂંસો</string>
     <string name="clippings_screen_title">કાપલીઓ</string>
     <string name="clippings_none_yet">હજી કોઈ કાપલી નથી</string>
-    <string name="clippings_open_in_browser">લેખ બ્રાઉઝરમાં ખોલો</string>
     <string name="flash_coming_soon">ટૂંક સમયમાં: ઉપકરણ પરની બુદ્ધિમત્તા તૈયાર થતાં જ, આજના સમાચાર 10 કે તેથી ઓછા શબ્દોમાં.</string>
     <string name="flash_tap_to_compress">આજના સમાચાર 10 કે તેથી ઓછા શબ્દોમાં સંકોચવા ટૅપ કરો</string>
     <string name="flash_compressing">આજના સમાચાર સંકોચાઈ રહ્યા છે…</string>

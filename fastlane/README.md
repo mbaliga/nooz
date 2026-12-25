@@ -15,19 +15,24 @@ The house-wide answers, publisher identity and deploy runbook live in
 - `title.txt` — **"Nooz"**, the owner's decision (D5, 2026-07-10). No longer a
   placeholder.
 - `short_description.txt`, `full_description.txt` — written and current.
-- `changelogs/1.txt`, `changelogs/4.txt`, `changelogs/7.txt` — `7` matches the
-  current `versionCode = 7`. Play needs a file named for the exact versionCode being shipped.
-- `images/icon.png`, `images/featureGraphic.png` — **present** (owner asset drop,
-  2026-07). See `images/README.md`.
+- `changelogs/<versionCode>.txt` — Play needs a file named for the exact versionCode
+  being shipped; `9` matches the current `versionCode = 9`. `8` was built and never
+  given notes of its own, so `9` covers it.
+- `images/icon.png` — generated from the owner's artwork (`tools/icon/master.png`) by
+  `tools/icon/generate.py`. Replace the master and re-run rather than editing it.
+- `images/featureGraphic.png` — **present** (owner asset drop, 2026-07). See
+  `images/README.md`.
 - `images/phoneScreenshots/` — **empty.** Needs a real device; run
   `scripts/capture_screenshots.sh`.
 
-## The one open decision
+Limits Play enforces: title 30 characters, short description 80, full description
+4000, each changelog 500. `tools/check_listing.py` measures them, and CI runs it.
 
-The **licence** is still RESERVED (`LICENSE.RESERVED`), and it is owner-only.
-F-Droid will not include an app without an OSI/FSF-approved licence and a real
-`LICENSE` file, so the F-Droid half of this metadata cannot go live until that
-lands. Play is unaffected and can ship today. Nothing here selects, suggests or
-infers a licence.
+## F-Droid
+
+The source is under the PolyForm Noncommercial License (`LICENSE`), the owner's
+decision. F-Droid only takes apps under an OSI- or FSF-approved licence, so it will
+not include Nooz as things stand. The `foss` flavor still builds and is still free
+of proprietary dependencies. Play is unaffected.
 
 [fdroid-docs]: https://f-droid.org/docs/All_About_Descriptions_Graphics_and_Screenshots/

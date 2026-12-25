@@ -7,7 +7,7 @@
 
   Edit the JSON and re-run the generator. Keys absent here fall back to
   values/strings.xml, per key, so a partial translation is safe to ship.
-  374 of 395 strings translated.
+  374 of 438 strings translated.
 -->
 <resources>
 
@@ -249,8 +249,9 @@
     <string name="settings_your_data">Data Anda</string>
     <string name="settings_your_data_body">Ekspor semuanya sebagai JSON terbuka: preferensi, wilayah dan topik Anda, sumber Anda, guntingan Anda, dan catatan baca yang kasar. Hanya di perangkat; kunci API tidak pernah disertakan.</string>
     <string name="settings_about">Tentang</string>
-    <string name="settings_about_body">Nooz adalah pembaca berita yang bertema kelalaian: apa yang tertinggal. Dibuat oleh mdhv.xyz, studio kecil untuk aplikasi yang tenang dan terpusat.</string>
-    <string name="settings_visit_studio">Kunjungi mdhv.xyz</string>
+    <string name="settings_about_body">Nooz adalah pembaca berita yang bertema kelalaian: apa yang tertinggal. Dibuat oleh A System of Cells, studio kecil untuk aplikasi yang tenang dan terpusat.</string>
+    <string name="settings_visit_studio">Kunjungi asystemofcells.com</string>
+    <string name="settings_privacy_policy">Kebijakan privasi</string>
     <string name="settings_view_source">Lihat sumbernya di GitHub</string>
     <string name="settings_contact">Hubungi kami</string>
     <string name="settings_more_from_studio">Lainnya dari studio</string>
@@ -269,7 +270,6 @@
     <string name="search_clear">Hapus pencarian</string>
     <string name="clippings_screen_title">GUNTINGAN</string>
     <string name="clippings_none_yet">Belum ada guntingan</string>
-    <string name="clippings_open_in_browser">Buka artikel di peramban</string>
     <string name="flash_coming_soon">Segera: berita hari ini dalam 10 kata atau kurang, begitu kecerdasan di perangkat siap.</string>
     <string name="flash_tap_to_compress">Ketuk untuk memadatkan berita hari ini menjadi 10 kata atau kurang</string>
     <string name="flash_compressing">Memadatkan berita hari ini…</string>

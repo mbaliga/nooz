@@ -8,28 +8,47 @@ denominator: coverage, topic mix, and every comparison are always drawn from
 the sources you chose to add, not from some universal feed.
 
 WHAT IT REFUSES TO DO
-• No telemetry, analytics or crash reporting. Nothing leaves your device except
-  your own requests to the sources you add.
+• No ads, no accounts, no analytics, no crash reporting. There is no server of
+  ours for any of it to go to.
 • No push notifications. Nothing interrupts you.
-• No engagement-driven ranking by default. Chronological or grouped by source;
-  any other order is one you chose, and it is labeled.
-• Feeds end. An explicit marker shows where a source's feed stops, never an
-  infinite scroll built to keep you reading.
+• No engagement-driven ranking. Newest first, or grouped by source; any other
+  order is one you chose, and it is labeled.
+• Feeds end. A marker shows where your sources stop, never an infinite scroll
+  built to keep you reading.
 • No streaks, badges or gamification of any kind.
-• Every classification, flag or number is tappable to show the exact rule,
-  lexicon entry or formula that produced it. Nothing is a black box.
+• Every classification, flag or number can be tapped to show the exact rule,
+  word list or formula that produced it.
 
 READING
-• Add feeds by URL, browse a short list of pre-checked starter sources, or
-  import an OPML file.
-• Full-text extraction when a feed only gives you a summary.
-• Light paper theme by default, with system and dark options.
-• Nothing about how you read is ranked, pushed or gamified back at you.
+• Add feeds by address, pick from checked feeds grouped by region, or import an
+  OPML file.
+• Full articles when a feed only gives you a summary, where the publisher allows it.
+• Scroll, or turn real pages. Set the size, weight, alignment and paper.
+• Clippings keep the pieces you want, even if you later drop the source.
+• Offline mode makes no network requests at all.
+• Six home-screen widgets, drawn from what is already on your phone.
 
-SPOTTING LOADED LANGUAGE
-An optional, on-device tool for noticing loaded language in what you read: a
-"slammed," a "so-called," an unexplained intensifier. Each flag shows its exact
-reason, and only ever changes anything with your explicit, reversible say-so.
+SEEING WHAT YOU MISSED
+• The Loom weaves each day's stories, by topic, against the ones you opened.
+• Nooz Flash is a ticker of the stories two or more of your own sources carry,
+  opening into one story per screen. It ends, and says so.
 
-Everything runs on your device. There is no account, and there is no server of
-ours for there to be an account on.
+IF YOU WANT THEM
+These stay off, or stay undownloaded, until you choose them.
+• Nooz Cast reads an article, or a short briefing of the day's lead stories,
+  aloud in a natural voice that runs on your phone.
+• The lens underlines loaded language: a "slammed," a "so-called," an
+  unexplained intensifier. Each flag shows its reason. A neutral rewrite can be
+  suggested by a model on your phone or by your own AI provider's key, and is
+  always yours to undo.
+• Long-press a word for its meaning or a translation, from dictionaries kept on
+  your phone.
+• Today in History, a short dated column from Wikipedia.
+
+YOUR DATA
+What you read stays on your phone and out of cloud backups. The app contacts the
+sources you add, and the few extras above when you switch them on. Export
+everything as one open file whenever you like.
+
+The app's own text is available in 30 languages, some still partly in English.
+Stories stay in the language they were written in.

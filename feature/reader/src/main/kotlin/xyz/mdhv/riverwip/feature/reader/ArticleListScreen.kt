@@ -25,24 +25,21 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -92,10 +89,12 @@ import xyz.mdhv.riverwip.design.R as DesignR
 import xyz.mdhv.riverwip.model.ArticleSearch
 import xyz.mdhv.riverwip.model.Diversifier
 import xyz.mdhv.riverwip.model.ImageStyle
+import xyz.mdhv.riverwip.model.OfflineMode
 import xyz.mdhv.riverwip.model.ReadMarkStyle
 import xyz.mdhv.riverwip.model.ReaderFilter
 import xyz.mdhv.riverwip.model.Item
 import xyz.mdhv.riverwip.model.Region
+import xyz.mdhv.riverwip.model.StandEmpty
 import xyz.mdhv.riverwip.model.Topic
 import java.time.LocalDate
 import java.time.ZoneId
@@ -103,17 +102,6 @@ import java.time.format.DateTimeFormatter
 
 private val STAND_DATE = DateTimeFormatter.ofPattern("d MMMM yyyy")
 private val TIME_FORMAT = DateTimeFormatter.ofPattern("MMM d, HH:mm")
-
-/** Honest empty-state copy for the exact situation — never a silent blank (brief §3). */
-private fun emptyBody(enabledCount: Int, isRefreshing: Boolean, last: RefreshResult?, filtered: Boolean): String = when {
-    enabledCount == 0 -> "Click here to add sources\nand read the Nooz"
-    isRefreshing -> "Fetching stories ${Copy.fromSources(enabledCount)}…"
-    filtered -> "Nothing under this region and topic mix right now. EDIT widens the filter."
-    last?.allFailed == true ->
-        "Couldn't reach your sources${last.error?.let { " ($it)" } ?: ""}. Tap to try again."
-    last != null && last.newItems == 0 -> "Your sources returned nothing new. Tap to check again."
-    else -> "Tap to pull the latest stories ${Copy.fromSources(enabledCount)}."
-}
 
 /**
  * The Nooz Stand (owner's mocks + flow map, 2026-07): wordmark and date over
@@ -149,6 +137,7 @@ fun ArticleListScreen(
     val isRefreshing by vm.isRefreshing.collectAsStateWithLifecycle()
     val lastRefresh by vm.lastRefresh.collectAsStateWithLifecycle()
     val filter by vm.filter.collectAsStateWithLifecycle()
+    val storiesBeforeFilter by vm.storiesBeforeFilter.collectAsStateWithLifecycle()
     val topicCountsForRegion by vm.topicCountsForRegion.collectAsStateWithLifecycle()
     // The Stand's top bar shows what was actually read today, not what merely
     // flowed (owner's #5) — the reader's own bottom utility bar keeps the
@@ -264,102 +253,31 @@ fun ArticleListScreen(
             }
         }
 
-        // Region | Topics line (owner: tapping it opens the current sources —
-        // Edit's Sources tab), a quiet refresh, and the settings cog, which now
-        // sits where the old "EDIT" text button used to (owner: "let the settings
-        // cog sit where the edit button sits now" — Edit itself shows the other
-        // settings directly, so this cog no longer needs to hide behind a
-        // second tap inside Edit's own header).
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Tokens.Spacing.md, vertical = Tokens.Spacing.xxs),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                filter.summary(),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .clickable(onClickLabel = stringResource(DesignR.string.list_open_sources)) { onOpenEdit() }
-                    .semantics { role = Role.Button }
-                    .padding(vertical = Tokens.Spacing.xxs),
-            )
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = { showFilterSheet = true }) {
-                Icon(
-                    Icons.Filled.FilterList,
-                    contentDescription = stringResource(DesignR.string.list_filter_region_topic),
-                    tint = if (!filter.allTopics || filter.region != Region.GLOBAL) {
-                        MaterialTheme.colorScheme.onBackground
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-            }
-            IconButton(onClick = { groupedBySource = !groupedBySource }) {
-                Icon(
-                    Icons.AutoMirrored.Filled.Sort,
-                    contentDescription = if (groupedBySource) "Grouped by source, tap for newest first" else "Sort: newest first, tap to group by source",
-                    tint = if (groupedBySource) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            IconButton(onClick = { diversified = !diversified }) {
-                Icon(
-                    Icons.Filled.Shuffle,
-                    contentDescription = if (diversified) "Showing the mix for coverage, tap to return to flow order" else "Mix for maximum spread",
-                    tint = if (diversified) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            // The unread-only filter used to be reachable *only* by a two-finger
-            // pinch on the list — no button, no menu, no accessibility action.
-            // A function with no non-gesture route is a function a screen-reader
-            // or switch-access user does not have (WCAG 2.5.1, Level A). The
-            // pinch still works; it is no longer the only way in.
-            IconButton(onClick = { showUnreadOnly = !showUnreadOnly }) {
-                Icon(
-                    if (showUnreadOnly) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
-                    contentDescription = if (showUnreadOnly) {
-                        stringResource(DesignR.string.list_showing_unread_only)
-                    } else {
-                        stringResource(DesignR.string.list_showing_all)
-                    },
-                    tint = if (showUnreadOnly) {
-                        MaterialTheme.colorScheme.onBackground
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-            }
-            IconButton(onClick = onOpenClippings) {
-                Icon(Icons.Filled.Bookmarks, contentDescription = stringResource(DesignR.string.list_open_clippings))
-            }
-            if (isRefreshing) {
-                // Resolved before the semantics block, which is not a
-                // composable scope.
-                val fetching = stringResource(DesignR.string.list_fetching)
-                CircularProgressIndicator(
-                    modifier = Modifier
-                        .padding(end = Tokens.Spacing.sm)
-                        .size(18.dp)
-                        .semantics { contentDescription = fetching },
-                    strokeWidth = 2.dp,
-                )
-            } else {
-                IconButton(onClick = { vm.refresh() }, enabled = enabledCount > 0) {
-                    Icon(Icons.Filled.Refresh, contentDescription = stringResource(DesignR.string.list_fetch_now))
-                }
-            }
-            IconButton(onClick = onOpenEditSettings) {
-                Icon(Icons.Filled.Settings, contentDescription = stringResource(DesignR.string.list_settings))
-            }
-        }
+        StandControls(
+            summary = filter.summary(),
+            filterActive = !filter.allTopics || filter.region != Region.GLOBAL,
+            groupedBySource = groupedBySource,
+            diversified = diversified,
+            showUnreadOnly = showUnreadOnly,
+            isRefreshing = isRefreshing,
+            canRefresh = enabledCount > 0,
+            onOpenEdit = onOpenEdit,
+            onOpenFilter = { showFilterSheet = true },
+            onToggleGrouped = { groupedBySource = !groupedBySource },
+            onToggleDiversified = { diversified = !diversified },
+            onToggleUnreadOnly = { showUnreadOnly = !showUnreadOnly },
+            onOpenClippings = onOpenClippings,
+            onRefresh = { vm.refresh() },
+            onOpenSettings = onOpenEditSettings,
+            modifier = Modifier.padding(horizontal = Tokens.Spacing.md, vertical = Tokens.Spacing.xxs),
+        )
 
         NoozBroadcastCard(
             vm = vm,
             noozFlashEnabled = noozFlashEnabled,
             noozCastEnabled = noozCastEnabled,
             onOpenSetup = onOpenEditSettings,
+            onOpenItem = onOpenItem,
             modifier = Modifier.padding(horizontal = Tokens.Spacing.md),
         )
 
@@ -402,13 +320,23 @@ fun ArticleListScreen(
 
         when {
             items.isEmpty() -> {
+                val reason = StandEmpty.of(
+                    sources = enabledCount,
+                    fetching = isRefreshing,
+                    storiesBeforeFilter = storiesBeforeFilter,
+                    offline = OfflineMode.enabled,
+                    lastFetchFailed = lastRefresh?.allFailed,
+                )
                 EmptyStand(
-                    enabledCount = enabledCount,
-                    isRefreshing = isRefreshing,
-                    lastRefresh = lastRefresh,
-                    anyUnfiltered = enabledCount > 0 && lastRefresh != null && !filter.allTopics,
-                    onAdd = onOpenEdit,
-                    onRetry = { vm.refresh() },
+                    reason = reason,
+                    sourceCount = enabledCount,
+                    onTap = when (reason) {
+                        StandEmpty.NO_SOURCES -> onOpenEdit
+                        StandEmpty.FILTERED -> vm::clearFilter
+                        StandEmpty.OFFLINE -> onOpenEditSettings
+                        StandEmpty.FETCHING -> null
+                        else -> vm::refresh
+                    },
                 )
             }
             unreadFiltered.isEmpty() -> {
@@ -552,27 +480,35 @@ private fun ScrollPositionBar(listState: LazyListState, modifier: Modifier = Mod
 }
 
 /**
- * The empty stand (owner's mock): the centred plus button and its invitation.
- * With sources but no stories, the same shape retries the fetch instead.
+ * The empty stand (owner's mock): the needle and its invitation when nothing
+ * has been chosen; otherwise the same shape with the one thing that would help.
+ * [onTap] is that thing, or null while there is nothing to do but wait.
  */
 @Composable
-private fun EmptyStand(
-    enabledCount: Int,
-    isRefreshing: Boolean,
-    lastRefresh: RefreshResult?,
-    anyUnfiltered: Boolean,
-    onAdd: () -> Unit,
-    onRetry: () -> Unit,
-) {
-    val addMode = enabledCount == 0
+internal fun EmptyStand(reason: StandEmpty, sourceCount: Int, onTap: (() -> Unit)?) {
+    val sources = stringResource(
+        if (sourceCount == 1) DesignR.string.loom_source_one else DesignR.string.loom_source_many,
+        sourceCount,
+    )
+    val body = when (reason) {
+        StandEmpty.NO_SOURCES -> stringResource(DesignR.string.empty_no_sources)
+        StandEmpty.FETCHING -> stringResource(DesignR.string.empty_fetching, sources)
+        StandEmpty.FILTERED -> stringResource(DesignR.string.empty_filtered)
+        StandEmpty.OFFLINE -> stringResource(DesignR.string.empty_offline)
+        StandEmpty.UNREACHABLE -> stringResource(DesignR.string.empty_unreachable, sources)
+        StandEmpty.NOTHING_NEW -> stringResource(DesignR.string.empty_nothing_new, sources)
+        StandEmpty.NOT_FETCHED -> stringResource(DesignR.string.empty_not_fetched, sources)
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
+            // In a short window the illustration alone can fill the height.
+            .verticalScroll(rememberScrollState())
             .padding(vertical = Tokens.Spacing.xl),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (addMode) {
+        if (reason == StandEmpty.NO_SOURCES) {
             // The owner's own illustration for a reader who hasn't started yet
             // (many strands drawn into one thread, through the needle's eye —
             // the app's own "weave many sources into one stream" idea). The
@@ -599,26 +535,25 @@ private fun EmptyStand(
                         .align(Alignment.CenterEnd)
                         .width(illustrationWidth)
                         .aspectRatio(NEEDLE_ILLUSTRATION_ASPECT_RATIO)
-                        .clickable(enabled = !isRefreshing, onClickLabel = stringResource(DesignR.string.list_add_sources)) { onAdd() }
+                        .clickable(enabled = onTap != null, onClickLabel = stringResource(DesignR.string.list_add_sources)) { onTap?.invoke() }
                         .semantics { role = Role.Button },
                 )
             }
-            if (isRefreshing) {
-                CircularProgressIndicator(
-                    modifier = Modifier.padding(top = Tokens.Spacing.lg).size(28.dp),
-                    strokeWidth = 2.dp,
-                )
-            }
         } else {
+            val label = when (reason) {
+                StandEmpty.FILTERED -> stringResource(DesignR.string.list_show_all_click)
+                StandEmpty.OFFLINE -> stringResource(DesignR.string.settings_open_all)
+                else -> stringResource(DesignR.string.list_fetch_now)
+            }
             Box(
                 modifier = Modifier
                     .size(72.dp)
                     .background(MaterialTheme.colorScheme.onBackground, CircleShape)
-                    .clickable(enabled = !isRefreshing, onClickLabel = stringResource(DesignR.string.list_fetch_now)) { onRetry() }
+                    .clickable(enabled = onTap != null, onClickLabel = label) { onTap?.invoke() }
                     .semantics { role = Role.Button },
                 contentAlignment = Alignment.Center,
             ) {
-                if (isRefreshing) {
+                if (reason == StandEmpty.FETCHING) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(28.dp),
                         strokeWidth = 2.dp,
@@ -626,7 +561,11 @@ private fun EmptyStand(
                     )
                 } else {
                     Icon(
-                        Icons.Filled.Refresh,
+                        when (reason) {
+                            StandEmpty.FILTERED -> Icons.Filled.FilterList
+                            StandEmpty.OFFLINE -> Icons.Filled.Settings
+                            else -> Icons.Filled.Refresh
+                        },
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.background,
                         modifier = Modifier.size(32.dp),
@@ -634,12 +573,15 @@ private fun EmptyStand(
                 }
             }
         }
+        // The words are the instruction ("Tap to..."), so they take the tap too.
         Text(
-            emptyBody(enabledCount, isRefreshing, lastRefresh, anyUnfiltered),
+            body,
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = Modifier.padding(top = Tokens.Spacing.lg, start = Tokens.Spacing.xl, end = Tokens.Spacing.xl),
+            modifier = Modifier
+                .then(if (onTap != null) Modifier.clickable { onTap() } else Modifier)
+                .padding(top = Tokens.Spacing.lg, start = Tokens.Spacing.xl, end = Tokens.Spacing.xl),
         )
     }
 }

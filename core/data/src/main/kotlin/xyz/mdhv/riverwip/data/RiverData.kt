@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.annotation.WorkerThread
 import androidx.room.InvalidationTracker
 import java.io.File
+import kotlinx.coroutines.flow.first
 import xyz.mdhv.riverwip.data.cache.FullTextCache
 import xyz.mdhv.riverwip.data.db.RiverDatabase
 import xyz.mdhv.riverwip.data.net.FeedProbe
@@ -95,7 +96,13 @@ class RiverData private constructor(
             )
             val sourceRepository = SourceRepository(dao = db.sourceDao(), probe = probe)
             val readEventRepository = ReadEventRepository(dao = db.readEventDao())
-            val clippingRepository = ClippingRepository(dao = db.clippingDao())
+            val clippingRepository = ClippingRepository(
+                dao = db.clippingDao(),
+                // Files, not cache: Android clears the cache when it wants the
+                // room, and nothing here is ever evicted to fit a budget.
+                texts = FullTextCache(File(appContext.filesDir, "clippings"), Long.MAX_VALUE),
+                articles = articleRepository,
+            )
             val settingsRepository = SettingsRepository(appContext)
             return RiverData(
                 sourceRepository = sourceRepository,
@@ -120,7 +127,13 @@ class RiverData private constructor(
                     readEventRepository = readEventRepository,
                 ),
                 homeWidgetRepository = HomeWidgetRepository(db.widgetDao()),
-                workerFactory = RiverWorkerFactory(itemRepository, weeklyAggregateRepository, articleRepository, afterFetch),
+                workerFactory = RiverWorkerFactory(
+                    itemRepository = itemRepository,
+                    weeklyAggregateRepository = weeklyAggregateRepository,
+                    articleRepository = articleRepository,
+                    offline = { settingsRepository.observeSettings().first().offlineMode },
+                    afterFetch = afterFetch,
+                ),
                 db = db,
             )
         }

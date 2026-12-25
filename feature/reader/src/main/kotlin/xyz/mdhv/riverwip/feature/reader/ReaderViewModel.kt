@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,6 +15,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
@@ -26,15 +29,11 @@ import xyz.mdhv.riverwip.data.repo.SettingsRepository
 import xyz.mdhv.riverwip.data.repo.SourceRepository
 import xyz.mdhv.riverwip.data.repo.TodayInHistoryRepository
 import xyz.mdhv.riverwip.data.repo.WeeklyAggregateRepository
-import xyz.mdhv.riverwip.inference.DigestRequest
-import xyz.mdhv.riverwip.inference.DigestResult
-import xyz.mdhv.riverwip.inference.InferenceRouter
-import xyz.mdhv.riverwip.inference.Provenance
-import xyz.mdhv.riverwip.inference.SynthesisRequest
-import xyz.mdhv.riverwip.inference.SynthesisResult
 import xyz.mdhv.riverwip.inference.TtsProvider
 import xyz.mdhv.riverwip.model.ArticleSearch
 import xyz.mdhv.riverwip.model.Classifier
+import xyz.mdhv.riverwip.model.Clipping
+import xyz.mdhv.riverwip.model.FlashDesk
 import xyz.mdhv.riverwip.model.DayLoomLayout
 import xyz.mdhv.riverwip.model.DwellBucket
 import xyz.mdhv.riverwip.model.HistoricalEvent
@@ -44,7 +43,6 @@ import xyz.mdhv.riverwip.model.Region
 import xyz.mdhv.riverwip.model.Starters
 import xyz.mdhv.riverwip.model.Topic
 import xyz.mdhv.riverwip.model.WeekBucketing
-import java.io.File
 
 /** The reader's article state, once a reading session has begun. */
 sealed interface ArticleUiState {
@@ -54,32 +52,9 @@ sealed interface ArticleUiState {
     data class Fallback(val summary: String?) : ArticleUiState
 }
 
-/** Nooz Flash's state (owner's #6) — never fetched automatically; the reader asks for it. */
-sealed interface FlashUiState {
-    data object Idle : FlashUiState
-    data object Loading : FlashUiState
-    /**
-     * Presented while Nooz Flash is "coming soon": the on-device LLM runtime
-     * that powers the digest isn't wired in this build, and no download can
-     * change that, so the card invites neither a tap nor a model download.
-     * Gated by [FLASH_COMING_SOON]; when that flips, Flash never enters this
-     * state and falls straight back to its ordinary Idle → Loading → Ready flow.
-     */
-    data object ComingSoon : FlashUiState
-    /** [headlines] is what was actually compressed — "go deeper" is just showing this list, not a second generation. */
-    data class Ready(val flash: String, val provenance: Provenance, val headlines: List<String>) : FlashUiState
-    /**
-     * The provider ran but declined or errored — never silent (brief §3).
-     * [needsSetup] distinguishes "you haven't set up any reader-intelligence
-     * provider" (actionable — point at Settings) from a genuine runtime error
-     * worth showing verbatim (e.g. a BYOK endpoint returning HTTP 401).
-     */
-    data class Unavailable(val reason: String, val needsSetup: Boolean = false) : FlashUiState
-}
-
 /**
  * Today in History's state (owner's ask, 2026-08). Deliberately has no
- * "needsSetup" case unlike [FlashUiState]/[CastUiState]: there is nothing to
+ * "needsSetup" case unlike [CastUiState]: there is nothing to
  * configure or download, so the only ways this ends are a column or an
  * honest line about not having reached Wikipedia.
  */
@@ -89,56 +64,6 @@ sealed interface HistoryUiState {
     data class Ready(val events: List<HistoricalEvent>) : HistoryUiState
     data class Unavailable(val reason: String) : HistoryUiState
 }
-
-/**
- * Nooz Cast's state (owner's ask: a natural on-device narrator for the full
- * body, not the robotic system-TTS "Play" [FlashCard] already has) — mirrors
- * [FlashUiState]'s exact shape since it's the same "tap, then wait, then
- * either a result or an honest reason" contract, just over a different
- * provider with no cloud fallback at all.
- */
-sealed interface CastUiState {
-    data object Idle : CastUiState
-    data object Loading : CastUiState
-    /**
-     * [audioFile] is the rendered narration — always [Provenance.NATIVE];
-     * Cast has no cloud path to mark otherwise (owner: "a private anchor
-     * voice should never leave the device"). [skippedChunks] mirrors
-     * [xyz.mdhv.riverwip.inference.SynthesisResult.Success.skippedChunks] — a
-     * still-successful narration that's missing a piece of the article,
-     * which is otherwise indistinguishable from a complete one.
-     */
-    data class Ready(val audioFile: File, val provenance: Provenance, val skippedChunks: Int = 0) : CastUiState
-    /**
-     * The provider ran but declined or errored — never silent (brief §3).
-     * [needsSetup] distinguishes "the narration model isn't downloaded yet"
-     * (actionable — point at Settings) from a genuine runtime error.
-     */
-    data class Unavailable(val reason: String, val needsSetup: Boolean = false) : CastUiState
-}
-
-/**
- * Shared between the upfront preflight check ([ReaderViewModel.init]) and
- * [ReaderViewModel.requestFlash]'s own post-tap failure, so the reader sees
- * the identical line either way it gets shown (owner's ask: this should be
- * known before tapping, not only discovered after — see [FlashCard]'s slashed
- * bolt for the icon half of that).
- */
-private const val FLASH_NOT_CONFIGURED_REASON = "Nooz Flash won't work until a model or API key is configured."
-
-/**
- * Nooz Flash's on-device LLM runtime is wired
- * ([xyz.mdhv.riverwip.inference.local.LocalLlamaProvider] now runs a real,
- * vendored llama.cpp build — see `core/inference/src/main/cpp`) so Flash is
- * back to its ordinary tap-to-compress flow: [FlashUiState.ComingSoon] is
- * unreachable with this flag false, kept only so a future regression (the
- * runtime needing to come back out, say) has a one-line way back to the
- * honest "coming soon" state instead of a silent per-tap failure.
- */
-private const val FLASH_COMING_SOON = false
-
-/** Cast's own gate — Kokoro is a wholly different, independently-downloaded model class from whatever LLM [ReaderViewModel.flashState] uses. */
-private const val CAST_NOT_CONFIGURED_REASON = "Nooz Cast won't work until the on-device narration model is downloaded."
 
 /** How often the reading-aside clock below checks in, and how long a real reading stretch must run before the next pick (matches the web reader's identical cadence). */
 private const val READING_CLOCK_TICK_MS = 5_000L
@@ -151,6 +76,9 @@ private const val READING_ASIDE_INTERVAL_MS = 6 * 60 * 1_000L
  * a large share of the corpus.
  */
 private const val SEARCH_DEBOUNCE_MS = 220L
+
+/** How often the Flash desk re-checks which stories are still inside its window. */
+private const val FLASH_RECHECK_MS = 5L * 60 * 1000
 
 /** Outcome of the last manual/auto refresh, so the reader can report it honestly (brief §3: nothing silent). */
 data class RefreshResult(
@@ -171,7 +99,6 @@ class ReaderViewModel(
     private val clippingRepository: ClippingRepository,
     private val settingsRepository: SettingsRepository,
     private val todayInHistoryRepository: TodayInHistoryRepository,
-    private val flashRouter: InferenceRouter,
     private val ttsProvider: TtsProvider,
     private val clock: () -> Long = { System.currentTimeMillis() },
 ) : ViewModel() {
@@ -246,6 +173,10 @@ class ReaderViewModel(
     private val allItems: StateFlow<List<Item>> = itemRepository.observeItemsForEnabledSources()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
+    /** How many stories the chosen sources hold before the region and topic filter, so an empty Stand can tell which of the two emptied it. */
+    val storiesBeforeFilter: StateFlow<Int> = allItems.map { it.size }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), 0)
+
     /** The standing region + topics filter (set on the globe, persisted). */
     val filter: StateFlow<ReaderFilter> = settingsRepository.observeFilter()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), ReaderFilter())
@@ -301,9 +232,14 @@ class ReaderViewModel(
     val enabledSourceCount: StateFlow<Int> = sourceRepository.observeEnabledCount()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), 0)
 
+    /** The open clipping's source, by name, for when that source has since been removed. */
+    private val clippedSourceTitle = MutableStateFlow<Map<String, String>>(emptyMap())
+
     /** Source id → title, for the "Author | Source" bylines (owner's Stand/Paper mocks). */
-    val sourceTitles: StateFlow<Map<String, String>> = sourceRepository.observeSources()
-        .map { list -> list.associate { it.id to it.title } }
+    val sourceTitles: StateFlow<Map<String, String>> =
+        combine(sourceRepository.observeSources(), clippedSourceTitle) { list, clipped ->
+            clipped + list.associate { it.id to it.title }
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyMap())
 
     /**
@@ -350,96 +286,46 @@ class ReaderViewModel(
         DayLoomLayout.dayMix(counts)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
-    private val _flashState = MutableStateFlow<FlashUiState>(
-        if (FLASH_COMING_SOON) FlashUiState.ComingSoon else FlashUiState.Idle,
-    )
-
     /**
-     * Nooz Flash (owner's #6): today's flowed headlines — matching the standing
-     * filter, same denominator as [todayMix] — compressed to 10 words or fewer.
-     * Headlines only, never full article text, so a flash can't surface a claim
-     * its own headline didn't already make. [flashRouter] tries the device
-     * first and only falls back to a configured key — it never reaches Urbana
-     * or a general cloud broker the way the main lens's rewrite can.
+     * Nooz Flash: the last day's stories, with the ones two or more of the
+     * reader's own sources carried brought forward (see [FlashDesk]). Built from
+     * what is already in the database, so it needs no model, no key and no
+     * download, and it recomputes whenever the feeds bring something in. The
+     * slow tick only lets a story age out of its 24 hours while the app sits
+     * open.
      */
-    val flashState: StateFlow<FlashUiState> = _flashState
-
-    fun requestFlash() {
-        // Coming soon: with no on-device runtime the digest can only fail, so
-        // the tap is a no-op (the card shows no tap invitation while gated).
-        if (FLASH_COMING_SOON) return
-        if (_flashState.value is FlashUiState.Loading) return
-        viewModelScope.launch {
-            _flashState.value = FlashUiState.Loading
-            val dayStart = WeekBucketing.periodStart(clock(), periodDays = 1)
-            val headlines = items.value.filter { it.publishedAt >= dayStart }.map { it.title }
-            if (headlines.isEmpty()) {
-                _flashState.value = FlashUiState.Unavailable("Nothing flowed yet today.")
-                return@launch
-            }
-            _flashState.value = when (val result = flashRouter.digest(DigestRequest(headlines))) {
-                is DigestResult.Success -> FlashUiState.Ready(result.flash, result.provenance, headlines)
-                is DigestResult.Failed -> {
-                    // "No provider set up" is actionable (point at Settings); a
-                    // real runtime error (a BYOK endpoint 401, say) is shown as-is.
-                    val needsSetup = result.reason.contains("no reader-intelligence provider", ignoreCase = true)
-                    FlashUiState.Unavailable(
-                        reason = if (needsSetup) FLASH_NOT_CONFIGURED_REASON else result.reason,
-                        needsSetup = needsSetup,
-                    )
-                }
-            }
-        }
+    val flashDesk: StateFlow<FlashDesk.Desk> = combine(items, flow { while (true) { emit(Unit); delay(FLASH_RECHECK_MS) } }) { list, _ ->
+        FlashDesk.desk(list, clock())
     }
-
-    private val _castState = MutableStateFlow<CastUiState>(CastUiState.Idle)
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), FlashDesk.Desk.EMPTY)
 
     /**
-     * Nooz Cast (owner's ask): narrates whichever article is currently open
-     * or resting ([articleState]) in a natural on-device voice — the full
-     * body, not [flashState]'s ten-word line. [ttsProvider] is a single
+     * Nooz Cast (owner's ask): narrates the open article in a natural on-device
+     * voice, or a short briefing of the day's lead stories from the Stand. See
+     * [CastController] for what counts as open. [ttsProvider] is a single
      * on-device provider, never a router: Cast has no BYOK/cloud fallback at
      * all (owner: "a private anchor voice should never leave the device").
      */
-    val castState: StateFlow<CastUiState> = _castState
+    private val cast = CastController(
+        scope = viewModelScope,
+        provider = ttsProvider,
+        articleId = { selectedItem?.id?.takeUnless { openedAtRest } },
+        articleText = { currentArticleBody() },
+        briefing = { FlashDesk.briefing(FlashDesk.desk(items.value, clock())) },
+    )
+    val castState: StateFlow<CastUiState> = cast.state
 
-    fun requestCast() {
-        if (_castState.value is CastUiState.Loading) return
-        // Captured now, not re-read after the suspend points below: Cast
-        // narrates "whichever article is open" at the moment of the tap, and
-        // requestCast()/synthesize() can take long enough (loading a 173k-word
-        // lexicon, an 86MB ONNX session, a full forward pass) for the reader
-        // to have opened a different article before either finishes. Without
-        // this, a stale result would land in the one shared _castState and be
-        // shown as if it belonged to whatever article happens to be open when
-        // the coroutine resumes rather than the one that was open when Cast
-        // was actually tapped.
-        val requestedItemId = selectedItem?.id
-        viewModelScope.launch {
-            _castState.value = CastUiState.Loading
-            if (!ttsProvider.isAvailable()) {
-                if (selectedItem?.id == requestedItemId) {
-                    _castState.value = CastUiState.Unavailable(CAST_NOT_CONFIGURED_REASON, needsSetup = true)
-                }
-                return@launch
-            }
-            val body = currentArticleBody()
-            if (selectedItem?.id != requestedItemId) return@launch
-            if (body.isNullOrBlank()) {
-                _castState.value = CastUiState.Unavailable("Open an article to narrate it.")
-                return@launch
-            }
-            val result = ttsProvider.synthesize(SynthesisRequest(body))
-            if (selectedItem?.id != requestedItemId) return@launch
-            _castState.value = when (result) {
-                is SynthesisResult.Success -> CastUiState.Ready(result.audioFile, result.provenance, result.skippedChunks)
-                is SynthesisResult.Failed -> CastUiState.Unavailable(result.reason)
-            }
-        }
-    }
+    /** Whether a tap on Cast reads the open article (true) or the Stand's briefing (false). */
+    val castReadsArticle: Boolean get() = cast.readsArticle
 
-    /** The open/resting article's full text — Cast's input, falling back to the feed summary only if the real body never loaded. */
-    private fun currentArticleBody(): String? = when (val s = _articleState.value) {
+    fun requestCast() = cast.request()
+
+    /** Cast's card has appeared: look again at whether its model is on the device. */
+    fun recheckCastSetup() = cast.recheckSetup()
+
+    /** The open article's full text — Cast's input, falling back to the feed summary only if the real body never loaded. */
+    private fun currentArticleBody(): String? = when (val s = articleState.value) {
         is ArticleUiState.Loaded -> s.paragraphs.joinToString("\n\n")
         is ArticleUiState.Fallback -> s.summary
         is ArticleUiState.Loading -> null
@@ -531,24 +417,6 @@ class ReaderViewModel(
                 .first { it }
             if (_lastRefresh.value == null) refresh()
         }
-        // Nooz Flash, known upfront rather than only after a tap (owner's
-        // ask): if nothing is configured yet, show that immediately instead
-        // of the ordinary "tap to compress" invitation, which used to be the
-        // only way to discover it wouldn't work at all. Guarded on still
-        // being Idle so this can never clobber a real request already in
-        // flight (or its result) if one somehow won the race.
-        viewModelScope.launch {
-            if (!FLASH_COMING_SOON && !flashRouter.hasAvailableProvider() && _flashState.value == FlashUiState.Idle) {
-                _flashState.value = FlashUiState.Unavailable(FLASH_NOT_CONFIGURED_REASON, needsSetup = true)
-            }
-        }
-        // Nooz Cast gets the same upfront honesty as Flash, above — its own
-        // gate, since Kokoro is a separate, independently-downloaded model.
-        viewModelScope.launch {
-            if (!ttsProvider.isAvailable() && _castState.value == CastUiState.Idle) {
-                _castState.value = CastUiState.Unavailable(CAST_NOT_CONFIGURED_REASON, needsSetup = true)
-            }
-        }
         // The reading-aside clock (owner's ask, matching the web reader): every
         // few minutes of actual reading -- gated on readerActive, so time spent
         // elsewhere in the app or with the screen off never counts -- pick a
@@ -561,7 +429,7 @@ class ReaderViewModel(
                 if (readingClockMs < READING_ASIDE_INTERVAL_MS) continue
                 readingClockMs = 0L
                 val item = selectedItem ?: continue
-                val loaded = _articleState.value as? ArticleUiState.Loaded ?: continue
+                val loaded = articleState.value as? ArticleUiState.Loaded ?: continue
                 pickFoundQuote(item.id, sourceTitles.value[item.sourceId], loaded.paragraphs)?.let {
                     _readingAside.value = it
                 }
@@ -606,11 +474,27 @@ class ReaderViewModel(
     var openedAtRest: Boolean by mutableStateOf(false)
         private set
 
-    private val _articleState = MutableStateFlow<ArticleUiState>(ArticleUiState.Loading)
-    val articleState: StateFlow<ArticleUiState> = _articleState
+    /** The reading log's side of an open story: one row per open, raised only on evidence. */
+    private val readingLog = ReadingLog(
+        scope = viewModelScope,
+        record = { itemId, viaRiver -> readEventRepository.record(itemId, DwellBucket.GLANCE, viaRiver) },
+        grade = { eventId, bucket -> readEventRepository.grade(eventId, bucket) },
+    )
+
+    private val articles = ArticleLoader(
+        scope = viewModelScope,
+        // A clipping's own copy first: it is there offline, and long after the
+        // article has left the cache.
+        load = { item ->
+            clippingRepository.textFor(item.id)
+                ?: articleRepository.textFor(item.id, item.canonicalUrl)?.also { clippingRepository.keepText(item.id) }
+        },
+        onText = { readingLog.textShown(it) },
+    )
+    val articleState: StateFlow<ArticleUiState> = articles.state
 
     /**
-     * Open an item. A real open ([rest] false) records a coarse read event
+     * Open an item. A real open ([rest] false) records one coarse read event
      * (brief §3 — glance/partial/read, never a precise duration) and loads its
      * text; a rest open ([rest] true — the parked-home peek) loads the text but
      * records nothing until the reader actually engages it.
@@ -618,59 +502,38 @@ class ReaderViewModel(
     fun openItem(item: Item, viaRiver: Boolean = false, rest: Boolean = false) {
         openedAtRest = rest
         selectedItem = item
-        _articleState.value = ArticleUiState.Loading
-        // castState's own doc comment says Cast narrates "whichever article
-        // is currently open" — a Ready/Loading result belongs to whatever
-        // article was open when it was requested, not necessarily this new
-        // one, so it's reset rather than left showing (or about to show) the
-        // previous article's narration under the newly-opened headline. A
-        // genuine Unavailable (not downloaded/configured) is left alone: that
-        // gate is true regardless of which article is open, not a per-article
-        // result to discard. requestCast()'s own id check discards any
-        // in-flight request that resolves after this point.
-        if (_castState.value !is CastUiState.Unavailable) {
-            _castState.value = CastUiState.Idle
-        }
-        viewModelScope.launch {
-            if (!rest) readEventRepository.record(item.id, DwellBucket.GLANCE, viaRiver)
-            val text = articleRepository.textFor(item.id, item.canonicalUrl)
-            _articleState.value = if (text != null) {
-                ArticleUiState.Loaded(text.paragraphs, text.fromCache)
-            } else {
-                ArticleUiState.Fallback(item.summary)
-            }
-        }
+        readingLog.show(item.id)
+        articles.open(item)
+        cast.subjectChanged()
+        if (!rest) readingLog.count(viaRiver)
     }
 
-    /** The reader brought a resting (peeking) item to full — now it's a real read session; record the glance. */
+    /** Open a clipping in the reader: the feed's own copy while there is one, otherwise the clipping itself. */
+    fun openClipping(clip: Clipping) {
+        val sourceTitle = clip.sourceTitle
+        clippedSourceTitle.value = if (sourceTitle != null) mapOf(clip.sourceId to sourceTitle) else emptyMap()
+        openItem(allItems.value.firstOrNull { it.id == clip.itemId } ?: clip.toItem())
+    }
+
+    /** The reader brought a resting (peeking) item to full — now it's a real read session; record the open. */
     fun markEngaged() {
         if (!openedAtRest) return
         openedAtRest = false
-        selectedItem?.let { viewModelScope.launch { readEventRepository.record(it.id, DwellBucket.GLANCE, false) } }
+        cast.subjectChanged()
+        readingLog.count(viaRiver = false)
     }
 
-    /** The user read past the initial glance — upgrade the dwell bucket (still coarse, never a duration). */
-    fun markPartiallyRead(item: Item, viaRiver: Boolean = false) {
-        viewModelScope.launch { readEventRepository.record(item.id, DwellBucket.PARTIAL, viaRiver) }
-    }
+    /** The reading page came on screen or left it. Only time in view counts towards how far a story was read. */
+    fun setReadingInView(inView: Boolean) = readingLog.setInView(inView)
 
-    fun markFullyRead(item: Item, viaRiver: Boolean = false) {
-        viewModelScope.launch { readEventRepository.record(item.id, DwellBucket.READ, viaRiver) }
-    }
+    /** Whether the end of [itemId]'s full text is on screen. */
+    fun setAtEnd(itemId: String, atEnd: Boolean) = readingLog.setAtEnd(itemId, atEnd)
 
-    /**
-     * Closing after the text loaded successfully upgrades the dwell bucket to
-     * READ — a coarse v1 heuristic (brief §3: buckets only, never a precise
-     * duration or scroll-position tracking).
-     */
     fun closeItem() {
-        val item = selectedItem
-        // A never-engaged resting peek isn't a read — don't count it on close.
-        if (item != null && !openedAtRest && _articleState.value is ArticleUiState.Loaded) {
-            markFullyRead(item)
-        }
+        readingLog.leave()
         openedAtRest = false
         selectedItem = null
+        cast.subjectChanged()
     }
 
     class Factory(
@@ -682,7 +545,6 @@ class ReaderViewModel(
         private val clippingRepository: ClippingRepository,
         private val settingsRepository: SettingsRepository,
         private val todayInHistoryRepository: TodayInHistoryRepository,
-        private val flashRouter: InferenceRouter,
         private val ttsProvider: TtsProvider,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
@@ -696,7 +558,6 @@ class ReaderViewModel(
                 clippingRepository,
                 settingsRepository,
                 todayInHistoryRepository,
-                flashRouter,
                 ttsProvider,
             ) as T
     }

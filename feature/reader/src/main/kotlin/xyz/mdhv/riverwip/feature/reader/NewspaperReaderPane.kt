@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import xyz.mdhv.riverwip.design.R as DesignR
 import xyz.mdhv.riverwip.design.Tokens
+import xyz.mdhv.riverwip.design.openLink
 import xyz.mdhv.riverwip.design.paperGrain
 import xyz.mdhv.riverwip.design.toComposeColor
 import xyz.mdhv.riverwip.model.AffectSpanDetector
@@ -61,6 +62,7 @@ import xyz.mdhv.riverwip.model.PaperGrain
 private val IDEAL_COLUMN_WIDTH = 340.dp
 private val COLUMN_GUTTER = 32.dp
 private const val MAX_COLUMNS = 3
+private val BELOW_TEXT = 160.dp
 
 /**
  * How many newspaper columns fit at this pane width, or null if it's not
@@ -149,6 +151,20 @@ fun NewspaperReaderPane(
         // was at (the very bottom, having just reached the end) and open the
         // new article already scrolled past its own start.
         LaunchedEffect(item.id) { scrollState.scrollTo(0) }
+        // The text ends this far above the bottom of the scroll: the
+        // Previous/Next row and the room left for the floating controls.
+        val belowTextPx = with(LocalDensity.current) { BELOW_TEXT.toPx() }
+        val scrolledToEnd by remember(belowTextPx) {
+            derivedStateOf {
+                scrollState.maxValue != Int.MAX_VALUE && scrollState.value >= scrollState.maxValue - belowTextPx
+            }
+        }
+        TrackReading(
+            vm = vm,
+            itemId = item.id,
+            inView = true,
+            atEnd = state is ArticleUiState.Loaded && scrolledToEnd,
+        )
         Column(
             Modifier
                 .fillMaxSize()
@@ -243,9 +259,7 @@ fun NewspaperReaderPane(
                         color = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier
                             .clickable {
-                                context.startActivity(
-                                    android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(item.canonicalUrl)),
-                                )
+                                context.openLink(item.canonicalUrl)
                             }
                             .padding(top = Tokens.Spacing.xs),
                     )
@@ -277,9 +291,7 @@ fun NewspaperReaderPane(
             onToggleLens = onToggleLens,
             onToggleClip = onToggleClip,
             onOpenBrowser = {
-                context.startActivity(
-                    android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(item.canonicalUrl)),
-                )
+                context.openLink(item.canonicalUrl)
             },
             onShare = {
                 NewspaperShare.share(

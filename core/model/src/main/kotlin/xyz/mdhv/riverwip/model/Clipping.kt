@@ -16,6 +16,20 @@ data class Clipping(
     val publishedAt: Long,
     val savedAt: Long,
     val excerpt: String?,
+    val sourceId: String = "",
 ) {
     val topic: Topic get() = Topic.fromKey(topicKey)
+
+    /** The clipping as a story the reader can open, for when the feed's own copy has aged out. */
+    fun toItem(): Item = Item(
+        id = itemId,
+        sourceId = sourceId,
+        canonicalUrl = url,
+        title = title,
+        author = author,
+        publishedAt = publishedAt,
+        fetchedAt = savedAt,
+        summary = excerpt,
+        topics = listOf(TopicEvidence(topic, "clipping", listOf(topicKey))),
+    )
 }

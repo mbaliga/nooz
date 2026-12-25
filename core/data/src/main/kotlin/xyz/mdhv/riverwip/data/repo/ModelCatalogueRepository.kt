@@ -16,6 +16,7 @@ import xyz.mdhv.riverwip.model.ChecksumVerifier
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import xyz.mdhv.riverwip.model.OfflineMode
 
 private val Context.modelCatalogueDataStore by preferencesDataStore(name = "model_catalogue")
 
@@ -151,7 +152,15 @@ class ModelCatalogueRepository(
                 val url = model.downloadUrl ?: error("No verified download URL for ${model.name}")
                 val dir = modelsDir()
                 val tmp = File(dir, "${model.id}.download")
-                downloadWithProgress(url, tmp, model.sizeBytes, onProgress)
+                // A download that dies halfway must not leave its half behind:
+                // these run to gigabytes, and nothing in the app lists or
+                // deletes a `.download` file.
+                try {
+                    downloadWithProgress(url, tmp, model.sizeBytes, onProgress)
+                } catch (e: Exception) {
+                    tmp.delete()
+                    throw e
+                }
                 // A network hiccup that truncates the stream, or a corrupted
                 // mirror, previously landed the partial/wrong bytes at the
                 // real filename anyway — isDownloaded()/isGroupDownloaded()
@@ -216,6 +225,7 @@ class ModelCatalogueRepository(
 
     /** Streaming download with redirect-following (mirrors [DictionaryRepository]) plus periodic progress. */
     private fun downloadWithProgress(url: String, dest: File, expectedSize: Long, onProgress: (Float) -> Unit) {
+        OfflineMode.check()
         var current = url
         var redirects = 0
         while (true) {
@@ -268,13 +278,12 @@ class ModelCatalogueRepository(
 
     companion object {
         /**
-         * This constellation's accepted interim convention (D16): the catalogue's
-         * canonical home is this repo's own default branch — not `main`, which
-         * stays an empty placeholder here — mirroring how Aarso already points at
-         * it. If that branch is ever renamed, repoint this alongside Aarso's
-         * `SessionStore.DEFAULT_MC_URL`.
+         * The catalogue's canonical home, on `main`. It used to name the build
+         * branch that was once the repo's default (D16); a released app must not
+         * depend on a branch anyone might delete after merging it. Aarso's
+         * `SessionStore.DEFAULT_MC_URL` still names the old branch.
          */
         const val DEFAULT_CATALOGUE_URL: String =
-            "https://raw.githubusercontent.com/mbaliga/nooz/claude/app-build-d1f9s6/ai-catalogue/models.json"
+            "https://raw.githubusercontent.com/mbaliga/nooz/main/ai-catalogue/models.json"
     }
 }

@@ -7,7 +7,7 @@
 
   Edit the JSON and re-run the generator. Keys absent here fall back to
   values/strings.xml, per key, so a partial translation is safe to ship.
-  374 of 395 strings translated.
+  374 of 438 strings translated.
 -->
 <resources>
 
@@ -249,8 +249,9 @@
     <string name="settings_your_data">உங்கள் தரவு</string>
     <string name="settings_your_data_body">எல்லாவற்றையும் திறந்த JSON ஆக ஏற்றுமதி செய்யவும்: விருப்பங்கள், உங்கள் பகுதியும் தலைப்புகளும், உங்கள் ஆதாரங்கள், உங்கள் வெட்டுகள், மற்றும் தோராயமான வாசிப்புப் பதிவு. உள்ளூரில் மட்டும்; API சாவிகள் ஒருபோதும் சேர்க்கப்படுவதில்லை.</string>
     <string name="settings_about">பற்றி</string>
-    <string name="settings_about_body">Nooz என்பது விடுபடுதலைப் பொருளாகக் கொண்ட ஒரு செய்தி வாசிப்பான்: எது விடப்பட்டது என்பது. இதைச் செய்வது mdhv.xyz, அமைதியான, ஒருமுகப்பட்ட செயலிகளின் ஒரு சிறு பட்டறை.</string>
-    <string name="settings_visit_studio">mdhv.xyz-ஐப் பார்வையிடு</string>
+    <string name="settings_about_body">Nooz என்பது விடுபடுதலைப் பொருளாகக் கொண்ட ஒரு செய்தி வாசிப்பான்: எது விடப்பட்டது என்பது. இதைச் செய்வது A System of Cells, அமைதியான, ஒருமுகப்பட்ட செயலிகளின் ஒரு சிறு பட்டறை.</string>
+    <string name="settings_visit_studio">asystemofcells.com-ஐப் பார்வையிடு</string>
+    <string name="settings_privacy_policy">தனியுரிமைக் கொள்கை</string>
     <string name="settings_view_source">GitHub-இல் மூலத்தைப் பார்</string>
     <string name="settings_contact">எங்களைத் தொடர்புகொள்</string>
     <string name="settings_more_from_studio">பட்டறையிலிருந்து மேலும்</string>
@@ -269,7 +270,6 @@
     <string name="search_clear">தேடலை அழி</string>
     <string name="clippings_screen_title">வெட்டுகள்</string>
     <string name="clippings_none_yet">இன்னும் வெட்டுகள் இல்லை</string>
-    <string name="clippings_open_in_browser">கட்டுரையை உலாவியில் திற</string>
     <string name="flash_coming_soon">விரைவில்: சாதனத்திலுள்ள நுண்ணறிவு தயாரானதும், இன்றைய செய்திகள் 10 அல்லது அதற்கும் குறைவான சொற்களில்.</string>
     <string name="flash_tap_to_compress">இன்றைய செய்திகளை 10 அல்லது அதற்கும் குறைவான சொற்களில் சுருக்கத் தட்டவும்</string>
     <string name="flash_compressing">இன்றைய செய்திகள் சுருக்கப்படுகின்றன…</string>

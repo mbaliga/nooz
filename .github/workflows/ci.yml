@@ -73,16 +73,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      # Explicit packages, not the action's default: v3's default input is
-      # literally 'tools platform-tools', and Google has pulled the legacy
-      # standalone 'tools' package from the SDK repository entirely, so the
-      # default install now fails outright ("Failed to find package 'tools'",
-      # exit code 1) before the job ever reaches Gradle. platform-tools plus
-      # this project's own compileSdk (35) is everything the build needs;
-      # AGP's own SDK auto-download can fetch anything else on demand.
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools build-tools;35.0.0 platforms;android-35'
+          # The action's default packages input requests the legacy 'tools'
+          # package, which Google's SDK repository no longer serves (sdkmanager
+          # exits 1 at SDK setup before Gradle ever runs). Only platform-tools
+          # here; the build installs the platform/build-tools it needs itself.
+          packages: platform-tools
       - uses: gradle/actions/setup-gradle@v4
 
       # `unitTests` discovers each module's own test task rather than naming
@@ -121,6 +118,19 @@ jobs:
       # pinned key every run would sign with a fresh random one and each new
       # APK would conflict with whatever was installed from the last run
       # ("App not installed"). Fine for testing, not for store upload.
+      # Play refuses an update whose native libraries only suit 4 KB memory
+      # pages, and nothing in the build says so before the upload does.
+      - name: Native libraries load on 16 KB page phones
+        run: python3 tools/check_page_size.py app/build/outputs/apk/*/debug/*.apk
+
+      # The privacy policy and Play's data-safety answers list the permissions the
+      # app asks for. A library can add one without anyone editing our manifest.
+      - name: Merged manifest asks for nothing new
+        run: python3 tools/check_permissions.py $(find app/build/intermediates/merged_manifests -name AndroidManifest.xml)
+
+      - name: Store listing fits Google Play's limits
+        run: python3 tools/check_listing.py
+
       - name: Upload debug APKs
         uses: actions/upload-artifact@v4
         with:

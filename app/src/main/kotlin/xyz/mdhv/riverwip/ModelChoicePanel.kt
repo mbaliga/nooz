@@ -118,7 +118,7 @@ private fun OnDeviceStanza() {
 fun ModelDownloadList(ui: ModelDownloadUi, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
         Text(
-            stringResource(DesignR.string.model_download_body),
+            stringResource(DesignR.string.model_download_list_body),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

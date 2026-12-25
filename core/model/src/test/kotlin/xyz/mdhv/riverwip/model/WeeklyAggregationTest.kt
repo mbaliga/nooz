@@ -46,6 +46,19 @@ class WeeklyAggregationTest {
         assertEquals(0, agg[0].readCountsByTopic.values.sum())
     }
 
+    @Test fun aStoryCountsOnceAWeekHoweverOftenItIsOpened() {
+        val day = 24L * 60 * 60 * 1000
+        val items = listOf(item("a", "s1", 0L, Topic.TECH), item("b", "s1", 0L, Topic.TECH))
+        val reads = listOf(
+            ReadEvent("a", 100L, DwellBucket.GLANCE, viaRiver = false),
+            ReadEvent("a", 5_000L, DwellBucket.READ, viaRiver = false),
+            ReadEvent("a", 8 * day, DwellBucket.GLANCE, viaRiver = false),
+        )
+        val weeks = WeeklyAggregator.aggregate(items, reads)
+        assertEquals("one story opened that week", 1, weeks[0].readCountsByTopic["tech"])
+        assertEquals("and it was opened again the week after", 1, weeks[1].readCountsByTopic["tech"])
+    }
+
     @Test fun topicKeyedExtensionsResolveBackToTopics() {
         val agg = WeeklyAggregate(0L, mapOf("sport" to 5, "unknownkey" to 2), mapOf("sport" to 1), emptyMap())
         val stream = agg.streamByTopic()

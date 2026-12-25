@@ -24,6 +24,11 @@ android {
         externalNativeBuild {
             cmake {
                 arguments += "-DCMAKE_BUILD_TYPE=Release"
+                // Phones with 16 KB memory pages (and Play, for any app
+                // targeting Android 15 or later) need libraries linked for
+                // them. NDK r27 still defaults to 4 KB. CI checks the packaged
+                // result with tools/check_page_size.py.
+                arguments += "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
             }
         }
     }

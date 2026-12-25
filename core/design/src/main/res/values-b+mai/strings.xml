@@ -7,7 +7,7 @@
 
   Edit the JSON and re-run the generator. Keys absent here fall back to
   values/strings.xml, per key, so a partial translation is safe to ship.
-  374 of 395 strings translated.
+  374 of 438 strings translated.
 -->
 <resources>
 
@@ -249,8 +249,9 @@
     <string name="settings_your_data">अहाँक डेटा</string>
     <string name="settings_your_data_body">सभ किछु खुजल JSON मे निर्यात करू: वरीयता, अहाँक क्षेत्र आ विषय, अहाँक स्रोत, अहाँक कतरन, आ मोट पठन-लेखा। मात्र स्थानीय; API कुंजी कहियो सम्मिलित नहि होइत अछि।</string>
     <string name="settings_about">परिचय</string>
-    <string name="settings_about_body">Nooz एकटा समाचार पाठक अछि जकर विषय छैक छुटब: की छूटि गेल। एकरा बनबैत अछि mdhv.xyz, शान्त आ एकाग्र एप सभक एकटा छोट स्टूडियो।</string>
-    <string name="settings_visit_studio">mdhv.xyz देखू</string>
+    <string name="settings_about_body">Nooz एकटा समाचार पाठक अछि जकर विषय छैक छुटब: की छूटि गेल। एकरा बनबैत अछि A System of Cells, शान्त आ एकाग्र एप सभक एकटा छोट स्टूडियो।</string>
+    <string name="settings_visit_studio">asystemofcells.com देखू</string>
+    <string name="settings_privacy_policy">गोपनीयता नीति</string>
     <string name="settings_view_source">GitHub पर स्रोत देखू</string>
     <string name="settings_contact">हमरा सभसँ सम्पर्क करू</string>
     <string name="settings_more_from_studio">स्टूडियोसँ आओर</string>
@@ -269,7 +270,6 @@
     <string name="search_clear">खोज मेटाउ</string>
     <string name="clippings_screen_title">कतरन</string>
     <string name="clippings_none_yet">आब धरि कोनो कतरन नहि</string>
-    <string name="clippings_open_in_browser">लेख ब्राउजरमे खोलू</string>
     <string name="flash_coming_soon">जल्दिये: डिवाइस पर बुद्धिमत्ता तैयार होइते, आइक समाचार 10 वा ओहिसँ कम शब्दमे।</string>
     <string name="flash_tap_to_compress">आइक समाचार 10 वा ओहिसँ कम शब्दमे समेटबाक लेल टैप करू</string>
     <string name="flash_compressing">आइक समाचार समेटल जा रहल अछि…</string>

@@ -11,6 +11,10 @@ interface ReadEventDao {
     @Insert
     suspend fun insert(event: ReadEventEntity): Long
 
+    /** The same open, graded again once more of it has been read. One open is one row. */
+    @Query("UPDATE read_events SET dwellBucket = :dwellBucket WHERE id = :id")
+    suspend fun setDwellBucket(id: Long, dwellBucket: String)
+
     @Query("SELECT * FROM read_events WHERE openedAt >= :fromMillis AND openedAt < :toMillis")
     suspend fun inRange(fromMillis: Long, toMillis: Long): List<ReadEventEntity>
 

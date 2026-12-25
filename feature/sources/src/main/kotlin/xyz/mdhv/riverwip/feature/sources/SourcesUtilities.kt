@@ -17,6 +17,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,13 +46,28 @@ fun OpmlButtons(vm: SourcesViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
+    var imported by remember { mutableStateOf<Int?>(null) }
+
+    imported?.let { count ->
+        // A toast rather than a line in this row, whose room the buttons need.
+        val message = if (count > 0) {
+            stringResource(DesignR.string.edit_import_done, count)
+        } else {
+            stringResource(DesignR.string.edit_import_failed)
+        }
+        LaunchedEffect(count) {
+            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+            imported = null
+        }
+    }
+
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/xml"),
     ) { uri ->
         if (uri != null) scope.launch {
             val opml = vm.exportOpml()
             withContext(Dispatchers.IO) {
-                context.contentResolver.openOutputStream(uri)?.use { it.write(opml.toByteArray()) }
+                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(opml.toByteArray()) }
             }
         }
     }
@@ -59,10 +75,15 @@ fun OpmlButtons(vm: SourcesViewModel) {
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
         if (uri != null) scope.launch {
+            // The picker offers every file type, because phones label OPML files
+            // inconsistently, so a wrong or unreadable pick is ordinary. Say what
+            // came of it either way: the list below may not visibly change.
             val xml = withContext(Dispatchers.IO) {
-                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                }.getOrNull()
             }
-            if (xml != null) vm.importOpml(xml) { /* count merged; UI updates via flow */ }
+            vm.importOpml(xml.orEmpty()) { count -> imported = count }
         }
     }
 

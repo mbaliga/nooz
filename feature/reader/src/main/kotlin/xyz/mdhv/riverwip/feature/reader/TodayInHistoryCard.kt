@@ -1,9 +1,5 @@
 package xyz.mdhv.riverwip.feature.reader
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,6 +30,7 @@ import xyz.mdhv.riverwip.data.repo.TodayInHistoryRepository
 import xyz.mdhv.riverwip.design.R as DesignR
 import xyz.mdhv.riverwip.design.SectionHeading
 import xyz.mdhv.riverwip.design.Tokens
+import xyz.mdhv.riverwip.design.openLink
 import xyz.mdhv.riverwip.model.HistoricalEvent
 
 /**
@@ -109,7 +106,7 @@ private fun HistoryColumn(events: List<HistoricalEvent>, modifier: Modifier = Mo
                         // clickable, so a tap never silently does nothing.
                         if (url != null) {
                             Modifier.clickable(onClickLabel = stringResource(DesignR.string.history_read_year, event.year.toString())) {
-                                openLink(context, url)
+                                context.openLink(url)
                             }
                         } else {
                             Modifier
@@ -145,7 +142,7 @@ private fun HistoryColumn(events: List<HistoricalEvent>, modifier: Modifier = Mo
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
                 .clickable(onClickLabel = stringResource(DesignR.string.history_open_wikipedia)) {
-                    openLink(context, TodayInHistoryRepository.SOURCE_URL)
+                    context.openLink(TodayInHistoryRepository.SOURCE_URL)
                 }
                 .padding(top = Tokens.Spacing.xxs),
         )
@@ -165,15 +162,6 @@ private fun HistoryNotice(reason: String, onRetry: () -> Unit, modifier: Modifie
                 .clickable(onClickLabel = stringResource(DesignR.string.history_try_again)) { onRetry() }
                 .padding(top = Tokens.Spacing.xxs),
         )
-    }
-}
-
-/** A missing browser is a real device state, not a crash: the tap just does nothing rather than taking the app down. */
-private fun openLink(context: Context, url: String) {
-    try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-    } catch (_: ActivityNotFoundException) {
-        // No browser installed.
     }
 }
 

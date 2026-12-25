@@ -11,8 +11,9 @@ undo it). Where a conventional news app optimizes engagement, this one refuses i
 explicitly.
 
 ## Refusals (features, not omissions)
-- **No telemetry, analytics, or transmitting crash reporters.** Nothing leaves the
-  device except your own fetches to your own chosen sources.
+- **No telemetry, analytics, or transmitting crash reporters.** The app fetches the
+  sources you chose, and the few extras you switch on or tap for; the
+  [privacy policy](docs/store/privacy-policy.md) lists every one.
 - **No push notifications.** The app never interrupts.
 - **No engagement ranking by default** — chronological or source-grouped; any
   other order is user-selected and labeled with its rule.

@@ -21,6 +21,18 @@
       }
     },
     {
+      "title": "The empty Stand: why there is nothing on the page, and the one tap that helps.",
+      "prefix": "empty_",
+      "notes": {
+        "empty_fetching": "%1$s is a source count such as “12 sources”, here and in the other empty_ lines.",
+        "empty_offline": "“Offline” and “Reading” are the names of the switch and its section in Settings (reading_offline)."
+      }
+    },
+    {
+      "title": "Links out to a browser.",
+      "prefix": "link_"
+    },
+    {
       "title": "The reader.",
       "prefix": "reader_",
       "notes": {

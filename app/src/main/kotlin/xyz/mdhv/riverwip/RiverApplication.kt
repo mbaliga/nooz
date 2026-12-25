@@ -11,7 +11,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import xyz.mdhv.riverwip.data.net.OfflineMode
+import xyz.mdhv.riverwip.model.OfflineMode
 import xyz.mdhv.riverwip.data.work.FetchScheduler
 import xyz.mdhv.riverwip.widget.WidgetUpdater
 

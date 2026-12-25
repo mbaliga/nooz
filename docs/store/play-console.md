@@ -7,7 +7,7 @@
 |---|---|
 | applicationId | `dev.asystemofcells.nooz` (already registered in Play, owner-decided 2026-07-20) |
 | Flavors | `full` (Play, no applicationId suffix) · `foss` (F-Droid, `.foss` suffix) |
-| Version at time of writing | `0.3.1` (versionCode `4`) |
+| Version at time of writing | `0.5.1` (versionCode `9`) |
 | Category | **News & Magazines** |
 | Tags | rss, feed reader, opml, news, offline, privacy |
 | Contact email | `nooz@asystemofcells.com` |
@@ -40,18 +40,39 @@
 | Encrypted in transit? | Yes (feed fetches are HTTPS where the source offers it) |
 | Deletion? | Users can delete data in the app |
 
-The nuance worth being precise about: the app **fetches feeds the user added**,
-which means those publishers' servers see a request from the user's IP, exactly as
-a browser would. That is not collection *by this app* under Google's definition
-(nothing is transmitted to us; we run no server), and it is disclosed plainly in
-the privacy policy rather than hidden. There is no analytics, no crash reporting
-and no ad SDK anywhere in either flavor.
+Why "No" is the right answer, item by item, because the app does make requests:
+
+- **Feeds, articles and pictures** go straight from the phone to the publishers the
+  user chose. Those servers see the user's IP address, exactly as a browser's
+  request would show it. Nothing is transmitted to us; we run no server.
+- **Today in History, dictionaries, models, GDELT**: the same, to Wikipedia, GitHub,
+  WikDict, Hugging Face and GDELT, only once switched on or tapped. No user data is
+  in the request.
+- **The user's own AI key**: a sentence from an article goes to the provider the
+  user configured, when they ask for a rewrite. Google's definition of "sharing"
+  leaves out a transfer the user starts and reasonably expects, and of "collection"
+  leaves out data that never reaches the developer.
+- **On the device only**: the reading log. Google counts data processed only on the
+  device as not collected. The app is out of Android's cloud backup
+  (`allowBackup="false"`, `data_extraction_rules.xml`), so no copy goes to a Google
+  account either.
+
+There is no analytics, no crash reporting and no ad SDK in either flavor. The privacy
+policy lists every request the app can make; if one is added, both change.
 
 ### Permissions
+From the merged manifest of the build, not only the app's own file:
+
 | Permission | Why | Play form? |
 |---|---|---|
-| `INTERNET` | Fetch the feeds the user added. | No |
+| `INTERNET` | The requests above. | No |
 | `ACCESS_NETWORK_STATE` | Avoid a fetch when offline. | No |
+| `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED` | WorkManager, for the hourly fetch. | No |
+| `FOREGROUND_SERVICE` | Declared by WorkManager. Nooz starts no foreground service and declares no service type. | No |
+| `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | AndroidX's own, private to the app. | No |
+
+CI prints the merged list on every build and fails if one is added
+(`tools/check_permissions.py`).
 
 No sensitive-permission form. Notably absent, and deliberately so:
 **no `POST_NOTIFICATIONS`**, because the app has no notifications at all. That is a
@@ -75,11 +96,9 @@ product rule, not an oversight, and the listing says so.
 `fastlane/metadata/android/en-US/` already serves F-Droid with no extra work, and
 the `foss` flavor is built for it (zero proprietary or Play dependencies).
 
-**The blocker is not the metadata, it is the licence.** `LICENSE.RESERVED` is a
-deliberate placeholder for an owner-only decision, and F-Droid will not accept an
-app without an OSI/FSF-approved licence and a real `LICENSE` file. Nothing in this
-sheet or the fastlane metadata selects, suggests or infers one, per that file's own
-instruction. When the owner decides, the F-Droid path opens with no further copy work.
+**The blocker is not the metadata, it is the licence.** The owner chose the PolyForm
+Noncommercial License (`LICENSE`), and F-Droid only takes apps under an OSI- or
+FSF-approved one. As things stand Nooz cannot be on F-Droid.
 
 Anti-features to declare at that point: **none**. Nooz has no cloud provider, no
 tracking and no non-free dependencies in the `foss` flavor.
@@ -93,6 +112,9 @@ tracking and no non-free dependencies in the `foss` flavor.
       real device.
 - [ ] Privacy page published at `asystemofcells.com/nooz/privacy` and readable
       logged out.
+- [ ] The hosted policy matches `docs/store/privacy-policy.md` (rewritten 22 December
+      2026: the earlier one said the app contacts nobody but the sources added, which
+      stopped being true when dictionaries, models and Today in History arrived).
 - [ ] Ship `bundleFullRelease`, not `bundleFossRelease` — only the `full` flavor
       carries the applicationId Play has registered.
 - [ ] A device with an old `xyz.mdhv.riverwip.full` test build installed must

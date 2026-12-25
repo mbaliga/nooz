@@ -7,7 +7,7 @@
 
   Edit the JSON and re-run the generator. Keys absent here fall back to
   values/strings.xml, per key, so a partial translation is safe to ship.
-  121 of 395 strings translated.
+  120 of 438 strings translated.
 -->
 <resources>
 
@@ -78,7 +78,7 @@
     <string name="settings_advanced">اعلیٰ</string>
     <string name="settings_your_data">توٚہنٛز ڈیٹا</string>
     <string name="settings_about">تعارف</string>
-    <string name="settings_visit_studio">mdhv.xyz وچھیو</string>
+    <string name="settings_visit_studio">asystemofcells.com وچھیو</string>
     <string name="settings_view_source">GitHub پؠٹھ ماخذ وچھیو</string>
     <string name="settings_contact">اَسہٕ سٟتؠ رابطہ کریو</string>
     <string name="settings_more_from_studio">سٹوڈیو پؠٹھٕ مزید</string>
@@ -94,7 +94,6 @@
     <string name="search_clear">ژھانٛڈُن صاف کریو</string>
     <string name="clippings_screen_title">تراشہٕ</string>
     <string name="clippings_none_yet">وؠنی تام کہین٘ہ تراشہٕ چھُ نہٕ</string>
-    <string name="clippings_open_in_browser">مضمون براؤزرس منٛز کھولیو</string>
     <string name="provenance_on_device">آلَس پؠٹھ</string>
     <string name="reader_select_article">پأرنہٕ خٲطرٕ اَکھ مضمون ژٲریو</string>
     <string name="reader_quote">“%1$s”</string>

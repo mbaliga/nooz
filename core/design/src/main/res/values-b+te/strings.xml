@@ -7,7 +7,7 @@
 
   Edit the JSON and re-run the generator. Keys absent here fall back to
   values/strings.xml, per key, so a partial translation is safe to ship.
-  374 of 395 strings translated.
+  374 of 438 strings translated.
 -->
 <resources>
 
@@ -249,8 +249,9 @@
     <string name="settings_your_data">మీ డేటా</string>
     <string name="settings_your_data_body">అన్నింటినీ ఓపెన్ JSON గా ఎగుమతి చేయండి: ప్రాధాన్యతలు, మీ ప్రాంతం మరియు అంశాలు, మీ మూలాలు, మీ కత్తిరింపులు, మరియు స్థూల పఠన నమోదు. స్థానికంగా మాత్రమే; API కీలు ఎప్పుడూ చేర్చబడవు.</string>
     <string name="settings_about">గురించి</string>
-    <string name="settings_about_body">Nooz అనేది వదిలివేతను ఇతివృత్తంగా తీసుకున్న వార్తా రీడర్: ఏమి వదిలేశారు అనేది. దీన్ని mdhv.xyz తయారుచేస్తుంది, నిశ్శబ్దమైన, ఏకాగ్ర యాప్‌ల చిన్న స్టూడియో.</string>
-    <string name="settings_visit_studio">mdhv.xyz సందర్శించండి</string>
+    <string name="settings_about_body">Nooz అనేది వదిలివేతను ఇతివృత్తంగా తీసుకున్న వార్తా రీడర్: ఏమి వదిలేశారు అనేది. దీన్ని A System of Cells తయారుచేస్తుంది, నిశ్శబ్దమైన, ఏకాగ్ర యాప్‌ల చిన్న స్టూడియో.</string>
+    <string name="settings_visit_studio">asystemofcells.com సందర్శించండి</string>
+    <string name="settings_privacy_policy">గోప్యతా విధానం</string>
     <string name="settings_view_source">GitHub లో సోర్స్ చూడండి</string>
     <string name="settings_contact">మమ్మల్ని సంప్రదించండి</string>
     <string name="settings_more_from_studio">స్టూడియో నుండి మరిన్ని</string>
@@ -269,7 +270,6 @@
     <string name="search_clear">వెతుకులాట తుడిచివేయి</string>
     <string name="clippings_screen_title">కత్తిరింపులు</string>
     <string name="clippings_none_yet">ఇంకా కత్తిరింపులేవీ లేవు</string>
-    <string name="clippings_open_in_browser">వ్యాసాన్ని బ్రౌజర్‌లో తెరువు</string>
     <string name="flash_coming_soon">త్వరలో: ఆన్-డివైస్ తెలివి సిద్ధమైన వెంటనే, నేటి వార్తలు 10 లేదా అంతకంటే తక్కువ పదాలలో.</string>
     <string name="flash_tap_to_compress">నేటి వార్తలను 10 లేదా అంతకంటే తక్కువ పదాలకు కుదించడానికి నొక్కండి</string>
     <string name="flash_compressing">నేటి వార్తలు కుదించబడుతున్నాయి…</string>

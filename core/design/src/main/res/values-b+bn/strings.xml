@@ -7,7 +7,7 @@
 
   Edit the JSON and re-run the generator. Keys absent here fall back to
   values/strings.xml, per key, so a partial translation is safe to ship.
-  374 of 395 strings translated.
+  374 of 438 strings translated.
 -->
 <resources>
 
@@ -249,8 +249,9 @@
     <string name="settings_your_data">আপনার তথ্য</string>
     <string name="settings_your_data_body">সবকিছু খোলা JSON হিসেবে রপ্তানি করুন: পছন্দ, আপনার অঞ্চল ও বিষয়, আপনার উৎস, আপনার কাটিং, এবং স্থূল পাঠ-নথি। কেবল স্থানীয়; API চাবি কখনও অন্তর্ভুক্ত হয় না।</string>
     <string name="settings_about">পরিচিতি</string>
-    <string name="settings_about_body">Nooz এমন একটি সংবাদ রিডার যার বিষয় বাদ পড়া: কী বাদ গেল। এটি বানায় mdhv.xyz, শান্ত ও একাগ্র অ্যাপের একটি ছোট স্টুডিও।</string>
-    <string name="settings_visit_studio">mdhv.xyz দেখুন</string>
+    <string name="settings_about_body">Nooz এমন একটি সংবাদ রিডার যার বিষয় বাদ পড়া: কী বাদ গেল। এটি বানায় A System of Cells, শান্ত ও একাগ্র অ্যাপের একটি ছোট স্টুডিও।</string>
+    <string name="settings_visit_studio">asystemofcells.com দেখুন</string>
+    <string name="settings_privacy_policy">গোপনীয়তা নীতি</string>
     <string name="settings_view_source">GitHub-এ উৎস দেখুন</string>
     <string name="settings_contact">যোগাযোগ করুন</string>
     <string name="settings_more_from_studio">স্টুডিও থেকে আরও</string>
@@ -269,7 +270,6 @@
     <string name="search_clear">খোঁজা মুছুন</string>
     <string name="clippings_screen_title">কাটিং</string>
     <string name="clippings_none_yet">এখনও কোনো কাটিং নেই</string>
-    <string name="clippings_open_in_browser">নিবন্ধ ব্রাউজারে খুলুন</string>
     <string name="flash_coming_soon">শীঘ্রই আসছে: আজকের খবর ১০ বা তার কম শব্দে, অন-ডিভাইস বুদ্ধিমত্তা প্রস্তুত হলেই।</string>
     <string name="flash_tap_to_compress">আজকের খবর ১০ বা তার কম শব্দে সংক্ষেপ করতে ট্যাপ করুন</string>
     <string name="flash_compressing">আজকের খবর সংক্ষেপ করা হচ্ছে…</string>

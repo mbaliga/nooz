@@ -38,7 +38,9 @@ test('apple-touch-icon is a 180x180 PNG that exists', () => {
   const icon = tags('link').find((t) => t.rel === 'apple-touch-icon');
   assert.ok(icon, 'apple-touch-icon link present');
   assert.equal(icon.sizes, '180x180');
-  assert.equal(icon.href, 'icons/icon-180.png');
+  // The name carries a hash of its pixels (tools/icon/generate.py), because the
+  // host serves web/icons/ as immutable for a year.
+  assert.match(icon.href, /^icons\/apple-touch-icon\.[0-9a-f]{8}\.png$/);
   assert.deepEqual(pngSize(icon.href), [180, 180]);
 });
 

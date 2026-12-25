@@ -18,6 +18,7 @@ import xyz.mdhv.riverwip.inference.PromptTemplates
 import xyz.mdhv.riverwip.inference.Provenance
 import xyz.mdhv.riverwip.inference.RewriteRequest
 import xyz.mdhv.riverwip.inference.RewriteResult
+import xyz.mdhv.riverwip.model.OfflineMode
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -84,6 +85,7 @@ class ByokProvider(private val store: ByokConfigStore) : InferenceProvider {
             }
 
             try {
+                OfflineMode.check()
                 val conn = (URL(cfg.chatCompletionsUrl).openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 20_000

@@ -29,6 +29,7 @@ class DataExporter(
         val filter = settingsRepository.observeFilter().first()
         val sources = sourceRepository.observeSources().first()
         val clippings = clippingRepository.observeClippings().first()
+        val clippingTexts = clippings.associate { it.itemId to clippingRepository.textFor(it.itemId) }
         val reads = readEventRepository.allOnce()
 
         val root = buildJsonObject {
@@ -72,6 +73,7 @@ class DataExporter(
                         put("publishedAt", c.publishedAt)
                         put("savedAt", c.savedAt)
                         put("excerpt", c.excerpt)
+                        put("text", clippingTexts[c.itemId]?.paragraphs?.joinToString("\n\n"))
                     }
                 }
             })

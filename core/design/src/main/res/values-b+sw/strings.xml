@@ -7,7 +7,7 @@
 
   Edit the JSON and re-run the generator. Keys absent here fall back to
   values/strings.xml, per key, so a partial translation is safe to ship.
-  374 of 395 strings translated.
+  374 of 438 strings translated.
 -->
 <resources>
 
@@ -249,8 +249,9 @@
     <string name="settings_your_data">Data yako</string>
     <string name="settings_your_data_body">Hamisha kila kitu kama JSON wazi: mapendeleo, eneo lako na mada, vyanzo vyako, vipande vyako, na kumbukumbu ya jumla ya kusoma. Ndani ya kifaa pekee; funguo za API hazijumuishwi kamwe.</string>
     <string name="settings_about">Kuhusu</string>
-    <string name="settings_about_body">Nooz ni msomaji wa habari ambaye mada yake ni kuachwa: nini kiliachwa nje. Inatengenezwa na mdhv.xyz, studio ndogo ya programu tulivu na zenye lengo moja.</string>
-    <string name="settings_visit_studio">Tembelea mdhv.xyz</string>
+    <string name="settings_about_body">Nooz ni msomaji wa habari ambaye mada yake ni kuachwa: nini kiliachwa nje. Inatengenezwa na A System of Cells, studio ndogo ya programu tulivu na zenye lengo moja.</string>
+    <string name="settings_visit_studio">Tembelea asystemofcells.com</string>
+    <string name="settings_privacy_policy">Sera ya faragha</string>
     <string name="settings_view_source">Tazama chanzo katika GitHub</string>
     <string name="settings_contact">Wasiliana nasi</string>
     <string name="settings_more_from_studio">Zaidi kutoka studio</string>
@@ -269,7 +270,6 @@
     <string name="search_clear">Futa utafutaji</string>
     <string name="clippings_screen_title">VIPANDE</string>
     <string name="clippings_none_yet">Bado hakuna vipande</string>
-    <string name="clippings_open_in_browser">Fungua makala katika kivinjari</string>
     <string name="flash_coming_soon">Hivi karibuni: habari za leo katika maneno 10 au chini, mara tu akili ndani ya kifaa itakapokuwa tayari.</string>
     <string name="flash_tap_to_compress">Gusa ili kubana habari za leo hadi maneno 10 au chini</string>
     <string name="flash_compressing">Inabana habari za leo…</string>

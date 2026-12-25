@@ -7,7 +7,7 @@
 
   Edit the JSON and re-run the generator. Keys absent here fall back to
   values/strings.xml, per key, so a partial translation is safe to ship.
-  374 of 395 strings translated.
+  374 of 438 strings translated.
 -->
 <resources>
 
@@ -249,8 +249,9 @@
     <string name="settings_your_data">Verileriniz</string>
     <string name="settings_your_data_body">Her şeyi açık JSON olarak dışa aktarın: tercihler, bölgeniz ve konularınız, kaynaklarınız, kupürleriniz ve kaba okuma kaydı. Yalnızca yerelde; API anahtarları asla dâhil edilmez.</string>
     <string name="settings_about">Hakkında</string>
-    <string name="settings_about_body">Nooz, konusu atlama olan bir haber okuyucusudur: neyin dışarıda bırakıldığı. Onu mdhv.xyz yapıyor; sakin, tek işe odaklanmış uygulamalardan oluşan küçük bir stüdyo.</string>
-    <string name="settings_visit_studio">mdhv.xyz\'i ziyaret et</string>
+    <string name="settings_about_body">Nooz, konusu atlama olan bir haber okuyucusudur: neyin dışarıda bırakıldığı. Onu A System of Cells yapıyor; sakin, tek işe odaklanmış uygulamalardan oluşan küçük bir stüdyo.</string>
+    <string name="settings_visit_studio">asystemofcells.com\'u ziyaret et</string>
+    <string name="settings_privacy_policy">Gizlilik politikası</string>
     <string name="settings_view_source">Kaynağı GitHub\'da gör</string>
     <string name="settings_contact">Bize ulaşın</string>
     <string name="settings_more_from_studio">Stüdyodan dahası</string>
@@ -269,7 +270,6 @@
     <string name="search_clear">Aramayı temizle</string>
     <string name="clippings_screen_title">KUPÜRLER</string>
     <string name="clippings_none_yet">Henüz kupür yok</string>
-    <string name="clippings_open_in_browser">Yazıyı tarayıcıda aç</string>
     <string name="flash_coming_soon">Yakında: cihaz üzerindeki zekâ hazır olur olmaz, günün haberleri 10 sözcük ya da daha azında.</string>
     <string name="flash_tap_to_compress">Günün haberlerini 10 sözcük ya da daha azına sıkıştırmak için dokunun</string>
     <string name="flash_compressing">Günün haberleri sıkıştırılıyor…</string>

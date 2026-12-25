@@ -1,0 +1,11 @@
+Fixed: Nooz Cast reads aloud. Its dictionary was missing from released builds.
+
+Nooz Flash is now a ticker of stories two or more of your sources carry, then one story per screen. No model or key.
+
+Page turn turns real pages.
+
+On phones, Refresh and Settings are back on the Stand's top line.
+
+Offline stops every request, downloads included. Nothing goes to cloud backup, and your own AI key is encrypted.
+
+An empty Stand says why. Advanced setup ends at your sources.

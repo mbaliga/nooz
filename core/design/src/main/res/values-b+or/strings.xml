@@ -7,7 +7,7 @@
 
   Edit the JSON and re-run the generator. Keys absent here fall back to
   values/strings.xml, per key, so a partial translation is safe to ship.
-  374 of 395 strings translated.
+  374 of 438 strings translated.
 -->
 <resources>
 
@@ -249,8 +249,9 @@
     <string name="settings_your_data">ଆପଣଙ୍କ ତଥ୍ୟ</string>
     <string name="settings_your_data_body">ସବୁକିଛି ଖୋଲା JSON ଭାବେ ରପ୍ତାନି କରନ୍ତୁ: ପସନ୍ଦ, ଆପଣଙ୍କ ଅଞ୍ଚଳ ଓ ବିଷୟ, ଆପଣଙ୍କ ଉତ୍ସ, ଆପଣଙ୍କ କାଟଣା, ଏବଂ ମୋଟାମୋଟି ପଠନ-ନଥି। କେବଳ ସ୍ଥାନୀୟ; API ଚାବି କେବେ ବି ଅନ୍ତର୍ଭୁକ୍ତ ହୁଏ ନାହିଁ।</string>
     <string name="settings_about">ବିଷୟରେ</string>
-    <string name="settings_about_body">Nooz ଏକ ଖବର ପାଠକ ଯାହାର ବିଷୟ ହେଉଛି ବାଦ ପଡ଼ିବା: କଣ ଛାଡ଼ି ଦିଆଗଲା। ଏହାକୁ ତିଆରି କରେ mdhv.xyz, ଶାନ୍ତ ଓ ଏକାଗ୍ର ଆପ୍‌ର ଏକ ଛୋଟ ଷ୍ଟୁଡିଓ।</string>
-    <string name="settings_visit_studio">mdhv.xyz ଦେଖନ୍ତୁ</string>
+    <string name="settings_about_body">Nooz ଏକ ଖବର ପାଠକ ଯାହାର ବିଷୟ ହେଉଛି ବାଦ ପଡ଼ିବା: କଣ ଛାଡ଼ି ଦିଆଗଲା। ଏହାକୁ ତିଆରି କରେ A System of Cells, ଶାନ୍ତ ଓ ଏକାଗ୍ର ଆପ୍‌ର ଏକ ଛୋଟ ଷ୍ଟୁଡିଓ।</string>
+    <string name="settings_visit_studio">asystemofcells.com ଦେଖନ୍ତୁ</string>
+    <string name="settings_privacy_policy">ଗୋପନୀୟତା ନୀତି</string>
     <string name="settings_view_source">GitHub ରେ ଉତ୍ସ ଦେଖନ୍ତୁ</string>
     <string name="settings_contact">ଆମ ସହ ଯୋଗାଯୋଗ କରନ୍ତୁ</string>
     <string name="settings_more_from_studio">ଷ୍ଟୁଡିଓରୁ ଆହୁରି</string>
@@ -269,7 +270,6 @@
     <string name="search_clear">ସନ୍ଧାନ ଲିଭାନ୍ତୁ</string>
     <string name="clippings_screen_title">କାଟଣା</string>
     <string name="clippings_none_yet">ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି କାଟଣା ନାହିଁ</string>
-    <string name="clippings_open_in_browser">ଲେଖା ବ୍ରାଉଜରରେ ଖୋଲନ୍ତୁ</string>
     <string name="flash_coming_soon">ଶୀଘ୍ର: ଉପକରଣ ଭିତରର ବୁଦ୍ଧିମତ୍ତା ପ୍ରସ୍ତୁତ ହେଲେ, ଆଜିର ଖବର 10 କିମ୍ବା ତାଠାରୁ କମ୍ ଶବ୍ଦରେ।</string>
     <string name="flash_tap_to_compress">ଆଜିର ଖବରକୁ 10 କିମ୍ବା ତାଠାରୁ କମ୍ ଶବ୍ଦରେ ସଙ୍କୁଚିତ କରିବାକୁ ଟ୍ୟାପ୍ କରନ୍ତୁ</string>
     <string name="flash_compressing">ଆଜିର ଖବର ସଙ୍କୁଚିତ ହେଉଛି…</string>
