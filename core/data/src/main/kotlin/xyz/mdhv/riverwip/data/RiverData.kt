@@ -96,7 +96,13 @@ class RiverData private constructor(
             )
             val sourceRepository = SourceRepository(dao = db.sourceDao(), probe = probe)
             val readEventRepository = ReadEventRepository(dao = db.readEventDao())
-            val clippingRepository = ClippingRepository(dao = db.clippingDao())
+            val clippingRepository = ClippingRepository(
+                dao = db.clippingDao(),
+                // Files, not cache: Android clears the cache when it wants the
+                // room, and nothing here is ever evicted to fit a budget.
+                texts = FullTextCache(File(appContext.filesDir, "clippings"), Long.MAX_VALUE),
+                articles = articleRepository,
+            )
             val settingsRepository = SettingsRepository(appContext)
             return RiverData(
                 sourceRepository = sourceRepository,

@@ -28,7 +28,7 @@ object LocaleCoverage {
     "ja" to 374,
     "kn" to 374,
     "ko" to 374,
-    "ks" to 121,
+    "ks" to 120,
     "mai" to 374,
     "ml" to 374,
     "mr" to 374,

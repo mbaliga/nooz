@@ -249,8 +249,9 @@
     <string name="settings_your_data">Vos données</string>
     <string name="settings_your_data_body">Exportez tout au format JSON ouvert : préférences, votre région et vos thèmes, vos sources, vos coupures et le journal de lecture approximatif. En local uniquement ; les clés d’API ne sont jamais incluses.</string>
     <string name="settings_about">À propos</string>
-    <string name="settings_about_body">Nooz est un lecteur d’actualité dont le sujet est l’omission : ce qui a été laissé de côté. Il est fait par mdhv.xyz, un petit studio d’applications calmes et concentrées.</string>
-    <string name="settings_visit_studio">Visiter mdhv.xyz</string>
+    <string name="settings_about_body">Nooz est un lecteur d’actualité dont le sujet est l’omission : ce qui a été laissé de côté. Il est fait par A System of Cells, un petit studio d’applications calmes et concentrées.</string>
+    <string name="settings_visit_studio">Visiter asystemofcells.com</string>
+    <string name="settings_privacy_policy">Politique de confidentialité</string>
     <string name="settings_view_source">Voir le code sur GitHub</string>
     <string name="settings_contact">Nous contacter</string>
     <string name="settings_more_from_studio">Plus du studio</string>
@@ -269,7 +270,6 @@
     <string name="search_clear">Effacer la recherche</string>
     <string name="clippings_screen_title">COUPURES</string>
     <string name="clippings_none_yet">Pas encore de coupures</string>
-    <string name="clippings_open_in_browser">Ouvrir l’article dans le navigateur</string>
     <string name="flash_coming_soon">Bientôt : l’actualité du jour en 10 mots ou moins, dès que l’intelligence sur l’appareil sera prête.</string>
     <string name="flash_tap_to_compress">Touchez pour comprimer l’actualité du jour en 10 mots ou moins</string>
     <string name="flash_compressing">Compression de l’actualité du jour…</string>

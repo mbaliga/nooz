@@ -19,7 +19,9 @@ testing track, over the version you already have unless a step says otherwise.
 6. **Page turn at the largest size.** Same article with Font size at its maximum. The
    headline fits on the first page and nothing overlaps the buttons at the bottom.
 7. **Offline.** Turn on Offline, go to the Stand, tap Refresh. Nothing new arrives,
-   saved articles still open, and downloading a dictionary is refused. Turn it off again.
+   saved articles still open, and downloading a dictionary is refused. Open Clippings and
+   tap one you kept while its text was showing: the whole piece opens in Nooz, and closing
+   it returns to Clippings. Turn Offline off again.
 8. **Widgets.** Add at least Headlines and Flowed and read, then resize each. Text is not
    clipped at any size. Tap a headline: that story opens.
 9. **Your own key** (only if you use one). A key saved before the update still works:

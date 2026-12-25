@@ -249,8 +249,9 @@
     <string name="settings_your_data">Deine Daten</string>
     <string name="settings_your_data_body">Exportiere alles als offenes JSON: Einstellungen, deine Region und Themen, deine Quellen, deine Ausschnitte und das grobe Leseprotokoll. Nur lokal; API-Schlüssel sind nie enthalten.</string>
     <string name="settings_about">Über</string>
-    <string name="settings_about_body">Nooz ist ein Nachrichtenleser, dessen Thema das Auslassen ist: was weggelassen wurde. Gemacht von mdhv.xyz, einem kleinen Studio für ruhige, konzentrierte Apps.</string>
-    <string name="settings_visit_studio">mdhv.xyz besuchen</string>
+    <string name="settings_about_body">Nooz ist ein Nachrichtenleser, dessen Thema das Auslassen ist: was weggelassen wurde. Gemacht von A System of Cells, einem kleinen Studio für ruhige, konzentrierte Apps.</string>
+    <string name="settings_visit_studio">asystemofcells.com besuchen</string>
+    <string name="settings_privacy_policy">Datenschutzerklärung</string>
     <string name="settings_view_source">Quelltext auf GitHub ansehen</string>
     <string name="settings_contact">Kontakt</string>
     <string name="settings_more_from_studio">Mehr aus dem Studio</string>
@@ -269,7 +270,6 @@
     <string name="search_clear">Suche löschen</string>
     <string name="clippings_screen_title">AUSSCHNITTE</string>
     <string name="clippings_none_yet">Noch keine Ausschnitte</string>
-    <string name="clippings_open_in_browser">Artikel im Browser öffnen</string>
     <string name="flash_coming_soon">Bald: die Nachrichten des Tages in 10 Wörtern oder weniger, sobald die Intelligenz auf dem Gerät bereit ist.</string>
     <string name="flash_tap_to_compress">Tippen, um die Nachrichten des Tages auf 10 Wörter oder weniger zu verdichten</string>
     <string name="flash_compressing">Die Nachrichten des Tages werden verdichtet…</string>

@@ -249,8 +249,9 @@
     <string name="settings_your_data">Ваши данные</string>
     <string name="settings_your_data_body">Выгрузите всё в открытый JSON: настройки, ваш регион и темы, ваши источники, ваши вырезки и приблизительный журнал чтения. Только локально; ключи API никогда не включаются.</string>
     <string name="settings_about">О приложении</string>
-    <string name="settings_about_body">Nooz — читалка новостей, предмет которой умолчание: что осталось за кадром. Её делает mdhv.xyz, маленькая студия тихих, сосредоточенных приложений.</string>
-    <string name="settings_visit_studio">Перейти на mdhv.xyz</string>
+    <string name="settings_about_body">Nooz — читалка новостей, предмет которой умолчание: что осталось за кадром. Её делает A System of Cells, маленькая студия тихих, сосредоточенных приложений.</string>
+    <string name="settings_visit_studio">Перейти на asystemofcells.com</string>
+    <string name="settings_privacy_policy">Политика конфиденциальности</string>
     <string name="settings_view_source">Посмотреть код на GitHub</string>
     <string name="settings_contact">Связаться с нами</string>
     <string name="settings_more_from_studio">Ещё от студии</string>
@@ -269,7 +270,6 @@
     <string name="search_clear">Очистить поиск</string>
     <string name="clippings_screen_title">ВЫРЕЗКИ</string>
     <string name="clippings_none_yet">Вырезок пока нет</string>
-    <string name="clippings_open_in_browser">Открыть статью в браузере</string>
     <string name="flash_coming_soon">Скоро: новости дня в десяти словах или меньше, как только заработает интеллект на устройстве.</string>
     <string name="flash_tap_to_compress">Нажмите, чтобы сжать новости дня до десяти слов или меньше</string>
     <string name="flash_compressing">Новости дня сжимаются…</string>

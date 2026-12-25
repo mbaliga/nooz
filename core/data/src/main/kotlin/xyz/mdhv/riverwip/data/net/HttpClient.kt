@@ -7,12 +7,16 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.zip.GZIPInputStream
 import xyz.mdhv.riverwip.model.OfflineMode
+import xyz.mdhv.riverwip.model.TextDecoding
+import xyz.mdhv.riverwip.model.WebAddress
 
 /**
  * Minimal HTTP GET over [HttpURLConnection] — zero third-party deps, so it is
  * `foss`-clean (no OkHttp/Play). Handles gzip, conditional requests
  * (ETag / Last-Modified → 304), and cross-scheme redirects (which
- * HttpURLConnection won't follow on its own).
+ * HttpURLConnection won't follow on its own). Every address, a redirect's
+ * included, is fetched over https (see [WebAddress]), and the body is read in the
+ * encoding it declares (see [TextDecoding]).
  *
  * Everything the user fetches goes to the user's own chosen sources and nowhere
  * else (brief §0). No cookies, no persistent identifiers.
@@ -42,7 +46,7 @@ class HttpClient(
         lastModified: String? = null,
     ): Response = withContext(Dispatchers.IO) {
         OfflineMode.check()
-        var current = url
+        var current = WebAddress.toHttps(url)
         var redirects = 0
         while (true) {
             val conn = (URL(current).openConnection() as HttpURLConnection).apply {
@@ -63,7 +67,7 @@ class HttpClient(
                 val code = conn.responseCode
                 if (code in listOf(301, 302, 303, 307, 308) && redirects < maxRedirects) {
                     val loc = conn.getHeaderField("Location") ?: throw IOException("redirect without Location")
-                    current = URL(URL(current), loc).toString()
+                    current = WebAddress.toHttps(URL(URL(current), loc).toString())
                     redirects++
                     conn.disconnect()
                     continue
@@ -96,7 +100,6 @@ class HttpClient(
         }
         return stream.use { input ->
             val buffer = ByteArray(8 * 1024)
-            val out = StringBuilder()
             val bytes = java.io.ByteArrayOutputStream()
             var total = 0
             while (true) {
@@ -106,8 +109,7 @@ class HttpClient(
                 if (total > maxBodyBytes) break
                 bytes.write(buffer, 0, n)
             }
-            out.append(bytes.toString(Charsets.UTF_8.name()))
-            out.toString()
+            TextDecoding.decode(bytes.toByteArray(), conn.contentType)
         }
     }
 }

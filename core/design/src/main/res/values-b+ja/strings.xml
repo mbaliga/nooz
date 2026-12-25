@@ -249,8 +249,9 @@
     <string name="settings_your_data">あなたのデータ</string>
     <string name="settings_your_data_body">すべてを開かれた JSON として書き出します。設定、地域と話題、情報源、切り抜き、そして粗い読書記録。端末内のみで、API の鍵は決して含まれません。</string>
     <string name="settings_about">このアプリについて</string>
-    <string name="settings_about_body">Nooz は「抜け落ちたもの」を主題とするニュースリーダーです。作っているのは mdhv.xyz。静かで一点に集中したアプリをつくる小さなスタジオです。</string>
-    <string name="settings_visit_studio">mdhv.xyz を見る</string>
+    <string name="settings_about_body">Nooz は「抜け落ちたもの」を主題とするニュースリーダーです。作っているのは A System of Cells。静かで一点に集中したアプリをつくる小さなスタジオです。</string>
+    <string name="settings_visit_studio">asystemofcells.com を見る</string>
+    <string name="settings_privacy_policy">プライバシーポリシー</string>
     <string name="settings_view_source">GitHub でソースを見る</string>
     <string name="settings_contact">お問い合わせ</string>
     <string name="settings_more_from_studio">スタジオの他の作品</string>
@@ -269,7 +270,6 @@
     <string name="search_clear">検索を消す</string>
     <string name="clippings_screen_title">切り抜き</string>
     <string name="clippings_none_yet">まだ切り抜きはありません</string>
-    <string name="clippings_open_in_browser">記事をブラウザーで開く</string>
     <string name="flash_coming_soon">近日：端末上の知能が整いしだい、今日のニュースを10語以内に。</string>
     <string name="flash_tap_to_compress">今日のニュースを10語以内に圧縮するにはタップ</string>
     <string name="flash_compressing">今日のニュースを圧縮しています…</string>

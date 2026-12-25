@@ -16,6 +16,7 @@ import xyz.mdhv.riverwip.model.Source
 import xyz.mdhv.riverwip.model.SourceHealth
 import xyz.mdhv.riverwip.model.SourceKindDetector
 import xyz.mdhv.riverwip.model.Tier
+import xyz.mdhv.riverwip.model.WebAddress
 import xyz.mdhv.riverwip.model.toSourceOrNull
 
 /**
@@ -63,7 +64,8 @@ class SourceRepository(
     }
 
     /** Commit a concrete feed URL the user chose (or that resolved uniquely). */
-    suspend fun addResolvedFeed(url: String, title: String): AddResult.Added {
+    suspend fun addResolvedFeed(rawUrl: String, title: String): AddResult.Added {
+        val url = WebAddress.toHttps(rawUrl)
         val kind = SourceKindDetector.detect(url)
         val source = Source(
             id = Ids.sourceId(kind, url),

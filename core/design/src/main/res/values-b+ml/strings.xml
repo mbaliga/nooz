@@ -249,8 +249,9 @@
     <string name="settings_your_data">നിങ്ങളുടെ ഡാറ്റ</string>
     <string name="settings_your_data_body">എല്ലാം തുറന്ന JSON ആയി കയറ്റുമതി ചെയ്യുക: മുൻഗണനകൾ, നിങ്ങളുടെ പ്രദേശവും വിഷയങ്ങളും, നിങ്ങളുടെ ഉറവിടങ്ങൾ, നിങ്ങളുടെ മുറിപ്പുകൾ, പിന്നെ ഏകദേശ വായനാരേഖ. പ്രാദേശികം മാത്രം; API താക്കോലുകൾ ഒരിക്കലും ഉൾപ്പെടുത്തുന്നില്ല.</string>
     <string name="settings_about">കുറിച്ച്</string>
-    <string name="settings_about_body">വിട്ടുപോയത് എന്ന വിഷയമുള്ള ഒരു വാർത്താ വായനക്കാരനാണ് Nooz: എന്താണ് ഒഴിവാക്കപ്പെട്ടത് എന്ന്. ഇത് നിർമ്മിക്കുന്നത് mdhv.xyz, ശാന്തവും ഏകാഗ്രവുമായ ആപ്പുകളുടെ ഒരു ചെറിയ സ്റ്റുഡിയോ.</string>
-    <string name="settings_visit_studio">mdhv.xyz സന്ദർശിക്കുക</string>
+    <string name="settings_about_body">വിട്ടുപോയത് എന്ന വിഷയമുള്ള ഒരു വാർത്താ വായനക്കാരനാണ് Nooz: എന്താണ് ഒഴിവാക്കപ്പെട്ടത് എന്ന്. ഇത് നിർമ്മിക്കുന്നത് A System of Cells, ശാന്തവും ഏകാഗ്രവുമായ ആപ്പുകളുടെ ഒരു ചെറിയ സ്റ്റുഡിയോ.</string>
+    <string name="settings_visit_studio">asystemofcells.com സന്ദർശിക്കുക</string>
+    <string name="settings_privacy_policy">സ്വകാര്യതാ നയം</string>
     <string name="settings_view_source">GitHub-ൽ ഉറവിടം കാണുക</string>
     <string name="settings_contact">ഞങ്ങളെ ബന്ധപ്പെടുക</string>
     <string name="settings_more_from_studio">സ്റ്റുഡിയോയിൽ നിന്ന് കൂടുതൽ</string>
@@ -269,7 +270,6 @@
     <string name="search_clear">തിരച്ചിൽ മായ്ക്കുക</string>
     <string name="clippings_screen_title">മുറിപ്പുകൾ</string>
     <string name="clippings_none_yet">ഇതുവരെ മുറിപ്പുകളൊന്നുമില്ല</string>
-    <string name="clippings_open_in_browser">ലേഖനം ബ്രൗസറിൽ തുറക്കുക</string>
     <string name="flash_coming_soon">ഉടൻ: ഉപകരണത്തിനുള്ളിലെ ബുദ്ധി തയ്യാറാകുന്നതോടെ, ഇന്നത്തെ വാർത്തകൾ 10 അല്ലെങ്കിൽ അതിൽ കുറവ് വാക്കുകളിൽ.</string>
     <string name="flash_tap_to_compress">ഇന്നത്തെ വാർത്തകൾ 10 അല്ലെങ്കിൽ അതിൽ കുറവ് വാക്കുകളിലേക്കു ചുരുക്കാൻ തൊടുക</string>
     <string name="flash_compressing">ഇന്നത്തെ വാർത്തകൾ ചുരുക്കുന്നു…</string>

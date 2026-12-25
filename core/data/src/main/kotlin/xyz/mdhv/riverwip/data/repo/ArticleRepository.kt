@@ -59,6 +59,9 @@ class ArticleRepository(
         return ArticleText(extracted.paragraphs, fromCache = false)
     }
 
+    /** The article's text if it is already on this phone, as the cache holds it. Never fetches. */
+    fun cachedBody(itemId: String): String? = cache.get(itemId)
+
     /**
      * Bodies matching an FTS expression from `ArticleSearch.toMatchQuery`.
      * Bounded: the caller only needs enough text to cut a snippet from, and an
@@ -96,7 +99,7 @@ class ArticleRepository(
     }
 
     companion object {
-        private const val PARAGRAPH_SEP = "\n\n"
+        internal const val PARAGRAPH_SEP = "\n\n"
         private const val SEARCH_LIMIT = 40
     }
 }

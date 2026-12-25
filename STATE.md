@@ -2561,6 +2561,22 @@ respect as the CI-caught log above.
   PNGs (`f2707a7`), square and round; Android puts a plain PNG on a white plate at a smaller
   size, so those, and the `roundIcon` that pointed at them, are gone.
   **Not verified:** anything on a device; see `DEVICE_CHECKS.md`.
+- **D73 — What "read" means, and clippings that keep the piece (2026-12-25).** (D70 to D72
+  are the native apps' entries, on their own branch.)
+  - *One open is one row.* A story opened is recorded once, as a glance, and that row is
+    raised to part or finished on evidence (`ReadingSession`): ten seconds in view for part;
+    for finished, the end of the full text on screen and at least the time a very fast reader
+    needs for its length. No duration is stored. The weekly figures count stories opened, so
+    opening one again the same week adds nothing, including for rows written before this.
+  - *A clipping keeps its full text* in the app's files, apart from the article cache and
+    never evicted, and opens in the reader. No schema change. Text that has not arrived when
+    a story is clipped is kept when it does; older clippings are completed from the cache.
+    The export carries the text.
+  - *Late text is dropped.* `ArticleLoader` shows text only under the story still open.
+  - *Encodings and addresses.* `TextDecoding` honours what a page declares; `WebAddress` turns
+    bare, `http` and `feed:` addresses into `https`, which is all Android lets an app fetch.
+  - *About* names A System of Cells, its site and the privacy policy, as declared to Play. The
+    sibling apps still link to mdhv.xyz.
 
 ## Schema versions
 - Data model: **v2**, materialized in Room (`SourceEntity`, `ItemEntity`,

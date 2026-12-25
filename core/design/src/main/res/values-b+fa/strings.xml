@@ -249,8 +249,9 @@
     <string name="settings_your_data">داده‌های شما</string>
     <string name="settings_your_data_body">همه چیز را به‌صورت JSON باز برون‌بری کنید: ترجیح‌ها، منطقه و موضوع‌هایتان، منبع‌هایتان، بریده‌هایتان، و سیاههٔ درشت خواندن. تنها محلی؛ کلیدهای API هرگز گنجانده نمی‌شوند.</string>
     <string name="settings_about">درباره</string>
-    <string name="settings_about_body">‏Nooz خوانندهٔ خبری است که موضوعش حذف است: چه چیزی جا مانده. آن را mdhv.xyz می‌سازد، استودیویی کوچک از برنامه‌های آرام و متمرکز.</string>
-    <string name="settings_visit_studio">دیدن mdhv.xyz</string>
+    <string name="settings_about_body">‏Nooz خوانندهٔ خبری است که موضوعش حذف است: چه چیزی جا مانده. آن را A System of Cells می‌سازد، استودیویی کوچک از برنامه‌های آرام و متمرکز.</string>
+    <string name="settings_visit_studio">دیدن asystemofcells.com</string>
+    <string name="settings_privacy_policy">سیاست حفظ حریم خصوصی</string>
     <string name="settings_view_source">دیدن کد در GitHub</string>
     <string name="settings_contact">تماس با ما</string>
     <string name="settings_more_from_studio">بیشتر از استودیو</string>
@@ -269,7 +270,6 @@
     <string name="search_clear">پاک کردن جست‌وجو</string>
     <string name="clippings_screen_title">بریده‌ها</string>
     <string name="clippings_none_yet">هنوز بریده‌ای نیست</string>
-    <string name="clippings_open_in_browser">مقاله را در مرورگر باز کن</string>
     <string name="flash_coming_soon">به‌زودی: خبرهای امروز در ده واژه یا کمتر، همین که هوشِ روی دستگاه آماده شود.</string>
     <string name="flash_tap_to_compress">برای فشرده‌کردن خبرهای امروز در ده واژه یا کمتر بزنید</string>
     <string name="flash_compressing">خبرهای امروز فشرده می‌شود…</string>

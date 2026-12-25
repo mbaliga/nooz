@@ -249,8 +249,9 @@
     <string name="settings_your_data">آپ کا ڈیٹا</string>
     <string name="settings_your_data_body">سب کچھ کھلے JSON کے طور پر برآمد کریں: ترجیحات، آپ کا خطہ اور موضوعات، آپ کے ذرائع، آپ کے تراشے، اور موٹا مطالعاتی ریکارڈ۔ صرف مقامی؛ API کلیدیں کبھی شامل نہیں ہوتیں۔</string>
     <string name="settings_about">تعارف</string>
-    <string name="settings_about_body">Nooz ایک خبررساں قاری ہے جس کا موضوع ہے چھوٹ جانا: کیا رہ گیا۔ اسے بناتا ہے mdhv.xyz، پُرسکون اور یکسو ایپس کا ایک چھوٹا اسٹوڈیو۔</string>
-    <string name="settings_visit_studio">mdhv.xyz دیکھیں</string>
+    <string name="settings_about_body">Nooz ایک خبررساں قاری ہے جس کا موضوع ہے چھوٹ جانا: کیا رہ گیا۔ اسے بناتا ہے A System of Cells، پُرسکون اور یکسو ایپس کا ایک چھوٹا اسٹوڈیو۔</string>
+    <string name="settings_visit_studio">asystemofcells.com دیکھیں</string>
+    <string name="settings_privacy_policy">رازداری کی پالیسی</string>
     <string name="settings_view_source">GitHub پر ماخذ دیکھیں</string>
     <string name="settings_contact">ہم سے رابطہ کریں</string>
     <string name="settings_more_from_studio">اسٹوڈیو سے مزید</string>
@@ -269,7 +270,6 @@
     <string name="search_clear">تلاش صاف کریں</string>
     <string name="clippings_screen_title">تراشے</string>
     <string name="clippings_none_yet">ابھی کوئی تراشہ نہیں</string>
-    <string name="clippings_open_in_browser">مضمون براؤزر میں کھولیں</string>
     <string name="flash_coming_soon">جلد ہی: آلے کے اندر کی ذہانت تیار ہوتے ہی، آج کی خبریں 10 یا اس سے کم الفاظ میں۔</string>
     <string name="flash_tap_to_compress">آج کی خبریں 10 یا اس سے کم الفاظ میں سمیٹنے کے لیے ٹیپ کریں</string>
     <string name="flash_compressing">آج کی خبریں سمیٹی جا رہی ہیں…</string>

@@ -245,7 +245,6 @@
     <string name="clippings_remove">Remove clipping</string>
     <string name="clippings_screen_title">CLIPPINGS</string>
     <string name="clippings_none_yet">No clippings yet</string>
-    <string name="clippings_open_in_browser">Open article in browser</string>
 
     <!-- Managing sources — the flow by which a reader chooses what this app is even about. -->
     <string name="sources_title">Sources</string>
@@ -348,8 +347,9 @@
     <string name="settings_your_data">Your data</string>
     <string name="settings_your_data_body">Export everything as open JSON: preferences, your region and topics, your sources, your clippings, and the coarse read log. Local only; API keys are never included.</string>
     <string name="settings_about">About</string>
-    <string name="settings_about_body">Nooz is a news reader whose subject is omission: what got left out. It’s made by mdhv.xyz, a small studio of focused, quiet apps.</string>
-    <string name="settings_visit_studio">Visit mdhv.xyz</string>
+    <string name="settings_about_body">Nooz is a news reader whose subject is omission: what got left out. It’s made by A System of Cells, a small studio of focused, quiet apps.</string>
+    <string name="settings_visit_studio">Visit asystemofcells.com</string>
+    <string name="settings_privacy_policy">Privacy policy</string>
     <string name="settings_view_source">View source on GitHub</string>
     <string name="settings_contact">Contact us</string>
     <string name="settings_more_from_studio">More from the studio</string>

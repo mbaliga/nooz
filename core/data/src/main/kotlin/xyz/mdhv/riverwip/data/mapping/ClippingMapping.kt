@@ -15,6 +15,7 @@ fun ClippingEntity.toClipping(): Clipping = Clipping(
     publishedAt = publishedAt,
     savedAt = savedAt,
     excerpt = excerpt,
+    sourceId = sourceId,
 )
 
 /** Snapshot an item into a clipping. The dominant topic is resolved once, at save time. */

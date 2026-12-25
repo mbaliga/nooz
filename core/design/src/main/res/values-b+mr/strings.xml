@@ -249,8 +249,9 @@
     <string name="settings_your_data">तुमचा डेटा</string>
     <string name="settings_your_data_body">सर्व काही खुल्या JSON मध्ये निर्यात करा: प्राधान्ये, तुमचा प्रदेश आणि विषय, तुमचे स्रोत, तुमची कात्रणे, आणि ढोबळ वाचन-नोंद. फक्त स्थानिक; API किल्ल्या कधीही समाविष्ट नसतात.</string>
     <string name="settings_about">माहिती</string>
-    <string name="settings_about_body">Nooz हा एक बातम्यांचा रीडर आहे ज्याचा विषय आहे वगळणे: काय सुटले. तो mdhv.xyz बनवते, शांत आणि एकाग्र अ‍ॅप्सचा एक छोटा स्टुडिओ.</string>
-    <string name="settings_visit_studio">mdhv.xyz ला भेट द्या</string>
+    <string name="settings_about_body">Nooz हा एक बातम्यांचा रीडर आहे ज्याचा विषय आहे वगळणे: काय सुटले. तो A System of Cells बनवते, शांत आणि एकाग्र अ‍ॅप्सचा एक छोटा स्टुडिओ.</string>
+    <string name="settings_visit_studio">asystemofcells.com ला भेट द्या</string>
+    <string name="settings_privacy_policy">गोपनीयता धोरण</string>
     <string name="settings_view_source">GitHub वर स्रोत पाहा</string>
     <string name="settings_contact">आमच्याशी संपर्क साधा</string>
     <string name="settings_more_from_studio">स्टुडिओकडून आणखी</string>
@@ -269,7 +270,6 @@
     <string name="search_clear">शोध पुसा</string>
     <string name="clippings_screen_title">कात्रणे</string>
     <string name="clippings_none_yet">अजून एकही कात्रण नाही</string>
-    <string name="clippings_open_in_browser">लेख ब्राउझरमध्ये उघडा</string>
     <string name="flash_coming_soon">लवकरच: आजच्या बातम्या 10 किंवा त्याहून कमी शब्दांत, उपकरणावरची बुद्धिमत्ता तयार होताच.</string>
     <string name="flash_tap_to_compress">आजच्या बातम्या 10 किंवा त्याहून कमी शब्दांत आणण्यासाठी टॅप करा</string>
     <string name="flash_compressing">आजच्या बातम्या संक्षिप्त केल्या जात आहेत…</string>

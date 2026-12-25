@@ -16,6 +16,9 @@ interface ClippingDao {
     @Query("SELECT itemId FROM clippings")
     fun observeSavedIds(): Flow<List<String>>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM clippings WHERE itemId = :itemId)")
+    suspend fun isSaved(itemId: String): Boolean
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(clipping: ClippingEntity)
 

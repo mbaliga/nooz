@@ -105,6 +105,7 @@ internal fun PagedArticle(
     fallback: @Composable (ArticleUiState.Fallback) -> Unit,
     endOfArticle: @Composable () -> Unit,
     onProgress: (Float) -> Unit,
+    onAtEnd: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -143,6 +144,9 @@ internal fun PagedArticle(
         // Opening another article (Previous/Next) lands on its first page.
         LaunchedEffect(item.id) { pager.scrollToPage(0) }
         LaunchedEffect(pager.currentPage, pageCount) { onProgress((pager.currentPage + 1f) / pageCount) }
+        // The last page of text, not the Previous/Next page after it.
+        val atEnd = plan.isNotEmpty() && pager.currentPage >= plan.size - 1
+        LaunchedEffect(item.id, atEnd) { onAtEnd(atEnd) }
 
         fun turn(direction: Int) {
             val target = (pager.currentPage + direction).coerceIn(0, pageCount - 1)

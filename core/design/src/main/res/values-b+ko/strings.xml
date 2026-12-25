@@ -249,8 +249,9 @@
     <string name="settings_your_data">내 데이터</string>
     <string name="settings_your_data_body">모든 것을 열린 JSON으로 내보냅니다. 환경설정, 지역과 관심 주제, 출처, 오려 둔 글, 그리고 대략의 읽기 기록. 기기 안에만 있으며 API 키는 절대 포함되지 않습니다.</string>
     <string name="settings_about">정보</string>
-    <string name="settings_about_body">Nooz는 빠진 것을 주제로 삼는 뉴스 리더입니다. 무엇이 빠졌는가. 만드는 곳은 mdhv.xyz, 조용하고 한 가지에 집중한 앱을 만드는 작은 스튜디오입니다.</string>
-    <string name="settings_visit_studio">mdhv.xyz 방문</string>
+    <string name="settings_about_body">Nooz는 빠진 것을 주제로 삼는 뉴스 리더입니다. 무엇이 빠졌는가. 만드는 곳은 A System of Cells, 조용하고 한 가지에 집중한 앱을 만드는 작은 스튜디오입니다.</string>
+    <string name="settings_visit_studio">asystemofcells.com 방문</string>
+    <string name="settings_privacy_policy">개인정보처리방침</string>
     <string name="settings_view_source">GitHub에서 소스 보기</string>
     <string name="settings_contact">문의하기</string>
     <string name="settings_more_from_studio">스튜디오의 다른 앱</string>
@@ -269,7 +270,6 @@
     <string name="search_clear">검색 지우기</string>
     <string name="clippings_screen_title">오려 둔 글</string>
     <string name="clippings_none_yet">아직 오려 둔 글이 없습니다</string>
-    <string name="clippings_open_in_browser">브라우저에서 기사 열기</string>
     <string name="flash_coming_soon">곧: 기기 안 지능이 준비되는 대로, 오늘의 뉴스를 열 단어 이하로.</string>
     <string name="flash_tap_to_compress">오늘의 뉴스를 열 단어 이하로 압축하려면 누르세요</string>
     <string name="flash_compressing">오늘의 뉴스를 압축하는 중…</string>

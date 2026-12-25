@@ -50,7 +50,6 @@ import xyz.mdhv.riverwip.data.repo.ClippingRepository
 import xyz.mdhv.riverwip.design.EmptyState
 import xyz.mdhv.riverwip.design.R as DesignR
 import xyz.mdhv.riverwip.design.Tokens
-import xyz.mdhv.riverwip.design.openLink
 import xyz.mdhv.riverwip.design.paperGrain
 import xyz.mdhv.riverwip.design.topFadingEdge
 import xyz.mdhv.riverwip.design.toComposeColor
@@ -64,6 +63,10 @@ import kotlin.random.Random
 class ClippingsViewModel(private val repo: ClippingRepository) : ViewModel() {
     val clippings: StateFlow<List<Clipping>> =
         repo.observeClippings().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    init {
+        viewModelScope.launch { repo.keepCachedTexts() }
+    }
 
     fun remove(itemId: String) = viewModelScope.launch { repo.remove(itemId) }
 
@@ -86,6 +89,7 @@ private val CLIP_DATE = DateTimeFormatter.ofPattern("d MMM yyyy")
 fun ClippingsScreen(
     vm: ClippingsViewModel,
     paperGrain: PaperGrain,
+    onOpen: (Clipping) -> Unit,
     onBack: () -> Unit,
 ) {
     val clippings by vm.clippings.collectAsStateWithLifecycle()
@@ -121,7 +125,7 @@ fun ClippingsScreen(
                         TornClippingCard(
                             clip = clip,
                             paperGrain = paperGrain,
-                            onOpen = { context.openLink(clip.url) },
+                            onOpen = { onOpen(clip) },
                             onShare = { NewspaperShare.share(context, clip.title, clip.sourceTitle, clip.author, clip.url) },
                             onRemove = { vm.remove(clip.itemId) },
                         )
@@ -159,7 +163,7 @@ private fun TornClippingCard(
             .clip(shape)
             .background(Tokens.Palette.paperField)
             .paperGrain(paperGrain, Tokens.Palette.paperInkDim)
-            .clickable(onClickLabel = stringResource(DesignR.string.clippings_open_in_browser), onClick = onOpen)
+            .clickable(onClickLabel = stringResource(DesignR.string.flash_card_read), onClick = onOpen)
             .padding(horizontal = Tokens.Spacing.md, vertical = Tokens.Spacing.lg),
         verticalArrangement = Arrangement.spacedBy(Tokens.Spacing.xs),
     ) {

@@ -249,8 +249,9 @@
     <string name="settings_your_data">بياناتك</string>
     <string name="settings_your_data_body">صدّر كل شيء بصيغة JSON مفتوحة: التفضيلات، منطقتك وموضوعاتك، مصادرك، قصاصاتك، وسجل القراءة التقريبي. محليًا فقط؛ مفاتيح API لا تُدرَج أبدًا.</string>
     <string name="settings_about">عن التطبيق</string>
-    <string name="settings_about_body">‏Nooz قارئ أخبار موضوعه الإغفال: ما الذي حُذف. يصنعه mdhv.xyz، استوديو صغير لتطبيقات هادئة مركَّزة.</string>
-    <string name="settings_visit_studio">زر mdhv.xyz</string>
+    <string name="settings_about_body">‏Nooz قارئ أخبار موضوعه الإغفال: ما الذي حُذف. يصنعه A System of Cells، استوديو صغير لتطبيقات هادئة مركَّزة.</string>
+    <string name="settings_visit_studio">زر asystemofcells.com</string>
+    <string name="settings_privacy_policy">سياسة الخصوصية</string>
     <string name="settings_view_source">اطّلع على المصدر في GitHub</string>
     <string name="settings_contact">تواصل معنا</string>
     <string name="settings_more_from_studio">المزيد من الاستوديو</string>
@@ -269,7 +270,6 @@
     <string name="search_clear">امسح البحث</string>
     <string name="clippings_screen_title">القصاصات</string>
     <string name="clippings_none_yet">لا قصاصات بعد</string>
-    <string name="clippings_open_in_browser">افتح المقال في المتصفح</string>
     <string name="flash_coming_soon">قريبًا: أخبار اليوم في عشر كلمات أو أقل، ما إن يصبح الذكاء داخل الجهاز جاهزًا.</string>
     <string name="flash_tap_to_compress">انقر لضغط أخبار اليوم في عشر كلمات أو أقل</string>
     <string name="flash_compressing">جارٍ ضغط أخبار اليوم…</string>

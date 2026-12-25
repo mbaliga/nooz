@@ -16,9 +16,12 @@ class ReadEventRepository(
     private val dao: ReadEventDao,
     private val clock: () -> Long = { System.currentTimeMillis() },
 ) {
-    suspend fun record(itemId: String, dwellBucket: DwellBucket, viaRiver: Boolean) {
+    /** Records one open and returns its row, so the same open can be graded later (see [grade]). */
+    suspend fun record(itemId: String, dwellBucket: DwellBucket, viaRiver: Boolean): Long =
         dao.insert(ReadEvent(itemId, clock(), dwellBucket, viaRiver).toEntity())
-    }
+
+    /** How far that open went, once it is known. Never a second row: one open is one event. */
+    suspend fun grade(eventId: Long, dwellBucket: DwellBucket) = dao.setDwellBucket(eventId, dwellBucket.key)
 
     /** Every recorded read, for the user's own data export (brief §4: their trace is theirs). */
     suspend fun allOnce(): List<ReadEvent> = dao.allOnce().map { it.toDomain() }

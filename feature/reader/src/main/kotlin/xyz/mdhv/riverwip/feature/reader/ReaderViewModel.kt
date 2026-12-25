@@ -32,6 +32,7 @@ import xyz.mdhv.riverwip.data.repo.WeeklyAggregateRepository
 import xyz.mdhv.riverwip.inference.TtsProvider
 import xyz.mdhv.riverwip.model.ArticleSearch
 import xyz.mdhv.riverwip.model.Classifier
+import xyz.mdhv.riverwip.model.Clipping
 import xyz.mdhv.riverwip.model.FlashDesk
 import xyz.mdhv.riverwip.model.DayLoomLayout
 import xyz.mdhv.riverwip.model.DwellBucket
@@ -231,9 +232,14 @@ class ReaderViewModel(
     val enabledSourceCount: StateFlow<Int> = sourceRepository.observeEnabledCount()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), 0)
 
+    /** The open clipping's source, by name, for when that source has since been removed. */
+    private val clippedSourceTitle = MutableStateFlow<Map<String, String>>(emptyMap())
+
     /** Source id → title, for the "Author | Source" bylines (owner's Stand/Paper mocks). */
-    val sourceTitles: StateFlow<Map<String, String>> = sourceRepository.observeSources()
-        .map { list -> list.associate { it.id to it.title } }
+    val sourceTitles: StateFlow<Map<String, String>> =
+        combine(sourceRepository.observeSources(), clippedSourceTitle) { list, clipped ->
+            clipped + list.associate { it.id to it.title }
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyMap())
 
     /**
@@ -319,7 +325,7 @@ class ReaderViewModel(
     fun recheckCastSetup() = cast.recheckSetup()
 
     /** The open article's full text — Cast's input, falling back to the feed summary only if the real body never loaded. */
-    private fun currentArticleBody(): String? = when (val s = _articleState.value) {
+    private fun currentArticleBody(): String? = when (val s = articleState.value) {
         is ArticleUiState.Loaded -> s.paragraphs.joinToString("\n\n")
         is ArticleUiState.Fallback -> s.summary
         is ArticleUiState.Loading -> null
@@ -423,7 +429,7 @@ class ReaderViewModel(
                 if (readingClockMs < READING_ASIDE_INTERVAL_MS) continue
                 readingClockMs = 0L
                 val item = selectedItem ?: continue
-                val loaded = _articleState.value as? ArticleUiState.Loaded ?: continue
+                val loaded = articleState.value as? ArticleUiState.Loaded ?: continue
                 pickFoundQuote(item.id, sourceTitles.value[item.sourceId], loaded.paragraphs)?.let {
                     _readingAside.value = it
                 }
@@ -468,11 +474,27 @@ class ReaderViewModel(
     var openedAtRest: Boolean by mutableStateOf(false)
         private set
 
-    private val _articleState = MutableStateFlow<ArticleUiState>(ArticleUiState.Loading)
-    val articleState: StateFlow<ArticleUiState> = _articleState
+    /** The reading log's side of an open story: one row per open, raised only on evidence. */
+    private val readingLog = ReadingLog(
+        scope = viewModelScope,
+        record = { itemId, viaRiver -> readEventRepository.record(itemId, DwellBucket.GLANCE, viaRiver) },
+        grade = { eventId, bucket -> readEventRepository.grade(eventId, bucket) },
+    )
+
+    private val articles = ArticleLoader(
+        scope = viewModelScope,
+        // A clipping's own copy first: it is there offline, and long after the
+        // article has left the cache.
+        load = { item ->
+            clippingRepository.textFor(item.id)
+                ?: articleRepository.textFor(item.id, item.canonicalUrl)?.also { clippingRepository.keepText(item.id) }
+        },
+        onText = { readingLog.textShown(it) },
+    )
+    val articleState: StateFlow<ArticleUiState> = articles.state
 
     /**
-     * Open an item. A real open ([rest] false) records a coarse read event
+     * Open an item. A real open ([rest] false) records one coarse read event
      * (brief §3 — glance/partial/read, never a precise duration) and loads its
      * text; a rest open ([rest] true — the parked-home peek) loads the text but
      * records nothing until the reader actually engages it.
@@ -480,47 +502,35 @@ class ReaderViewModel(
     fun openItem(item: Item, viaRiver: Boolean = false, rest: Boolean = false) {
         openedAtRest = rest
         selectedItem = item
-        _articleState.value = ArticleUiState.Loading
+        readingLog.show(item.id)
+        articles.open(item)
         cast.subjectChanged()
-        viewModelScope.launch {
-            if (!rest) readEventRepository.record(item.id, DwellBucket.GLANCE, viaRiver)
-            val text = articleRepository.textFor(item.id, item.canonicalUrl)
-            _articleState.value = if (text != null) {
-                ArticleUiState.Loaded(text.paragraphs, text.fromCache)
-            } else {
-                ArticleUiState.Fallback(item.summary)
-            }
-        }
+        if (!rest) readingLog.count(viaRiver)
     }
 
-    /** The reader brought a resting (peeking) item to full — now it's a real read session; record the glance. */
+    /** Open a clipping in the reader: the feed's own copy while there is one, otherwise the clipping itself. */
+    fun openClipping(clip: Clipping) {
+        val sourceTitle = clip.sourceTitle
+        clippedSourceTitle.value = if (sourceTitle != null) mapOf(clip.sourceId to sourceTitle) else emptyMap()
+        openItem(allItems.value.firstOrNull { it.id == clip.itemId } ?: clip.toItem())
+    }
+
+    /** The reader brought a resting (peeking) item to full — now it's a real read session; record the open. */
     fun markEngaged() {
         if (!openedAtRest) return
         openedAtRest = false
         cast.subjectChanged()
-        selectedItem?.let { viewModelScope.launch { readEventRepository.record(it.id, DwellBucket.GLANCE, false) } }
+        readingLog.count(viaRiver = false)
     }
 
-    /** The user read past the initial glance — upgrade the dwell bucket (still coarse, never a duration). */
-    fun markPartiallyRead(item: Item, viaRiver: Boolean = false) {
-        viewModelScope.launch { readEventRepository.record(item.id, DwellBucket.PARTIAL, viaRiver) }
-    }
+    /** The reading page came on screen or left it. Only time in view counts towards how far a story was read. */
+    fun setReadingInView(inView: Boolean) = readingLog.setInView(inView)
 
-    fun markFullyRead(item: Item, viaRiver: Boolean = false) {
-        viewModelScope.launch { readEventRepository.record(item.id, DwellBucket.READ, viaRiver) }
-    }
+    /** Whether the end of [itemId]'s full text is on screen. */
+    fun setAtEnd(itemId: String, atEnd: Boolean) = readingLog.setAtEnd(itemId, atEnd)
 
-    /**
-     * Closing after the text loaded successfully upgrades the dwell bucket to
-     * READ — a coarse v1 heuristic (brief §3: buckets only, never a precise
-     * duration or scroll-position tracking).
-     */
     fun closeItem() {
-        val item = selectedItem
-        // A never-engaged resting peek isn't a read — don't count it on close.
-        if (item != null && !openedAtRest && _articleState.value is ArticleUiState.Loaded) {
-            markFullyRead(item)
-        }
+        readingLog.leave()
         openedAtRest = false
         selectedItem = null
         cast.subjectChanged()

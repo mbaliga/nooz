@@ -39,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
@@ -134,6 +135,30 @@ fun EndOfArticleRow(
 }
 
 /**
+ * Tells the reading log what a layout can see: whether the page is in view, and
+ * whether the end of the text is. Shared by every reading layout.
+ */
+@Composable
+internal fun TrackReading(vm: ReaderViewModel, itemId: String, inView: Boolean, atEnd: Boolean) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, inView) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> vm.setReadingInView(inView)
+                Lifecycle.Event.ON_PAUSE -> vm.setReadingInView(false)
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            vm.setReadingInView(false)
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+    LaunchedEffect(itemId, atEnd) { vm.setAtEnd(itemId, atEnd) }
+}
+
+/**
  * The immersive paper (owner's Paper mock + flow map). The article is a rigid
  * sheet that follows a one-finger horizontal drag and slides off with a crisp,
  * still edge (a drop-shadow that stays sharp as it moves): drag right past the
@@ -197,6 +222,7 @@ fun ReaderDetailScreen(
     val pageTurn = xyz.mdhv.riverwip.design.LocalPageTurn.current
     // How far through the pages the reader is, reported by [PagedArticle] when page-turn reading is on.
     var pagedProgress by remember { mutableFloatStateOf(0f) }
+    var pagedAtEnd by remember { mutableStateOf(false) }
     // A Previous/Next tap swaps `item` under this same composable instance —
     // without this, the LazyColumn would keep whatever scroll offset the
     // reader was at (the very bottom, having just reached the end) and open
@@ -219,6 +245,20 @@ fun ReaderDetailScreen(
             lifecycleOwner.lifecycle.removeObserver(observer)
         }
     }
+
+    // The list's last row is the end marker, straight after the last paragraph.
+    val listAtEnd by remember {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            info.totalItemsCount > 0 && info.visibleItemsInfo.lastOrNull()?.index == info.totalItemsCount - 1
+        }
+    }
+    TrackReading(
+        vm = vm,
+        itemId = item.id,
+        inView = parkedRoom == null,
+        atEnd = state is ArticleUiState.Loaded && (if (pageTurn) pagedAtEnd else listAtEnd),
+    )
 
     Box(Modifier.fillMaxSize()) {
         Box(
@@ -279,6 +319,7 @@ fun ReaderDetailScreen(
                     )
                 },
                 onProgress = { pagedProgress = it },
+                onAtEnd = { pagedAtEnd = it },
             ) else LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),

@@ -274,6 +274,8 @@ fun RiverApp(widgetRequest: WidgetRequest? = null, onWidgetRequestHandled: () ->
             // Edit keeps its own tab once open, so a widget that asks for a
             // particular tab opens a fresh Edit rather than the one on screen.
             var editEntry by rememberSaveable { mutableIntStateOf(0) }
+            // The clipping open in the reader, if it was opened from the shelf.
+            var openClippingId by rememberSaveable { mutableStateOf<String?>(null) }
 
             // A home-screen widget tap (docs/widgets.md). Handled only here,
             // past the splash and onboarding, so a tap during first run waits
@@ -312,6 +314,17 @@ fun RiverApp(widgetRequest: WidgetRequest? = null, onWidgetRequestHandled: () ->
                     WidgetDestination.CLIPPINGS -> screen = Screen.CLIPPINGS
                 }
                 onWidgetRequestHandled()
+            }
+
+            // A clipping opens in the reader; closing it goes back to the shelf.
+            // Opening some other story from there instead ends that.
+            LaunchedEffect(readerVm.selectedItem?.id, readerVm.openedAtRest) {
+                val clippingId = openClippingId ?: return@LaunchedEffect
+                val open = readerVm.selectedItem
+                val closed = open == null || readerVm.openedAtRest
+                if (!closed && open?.id == clippingId) return@LaunchedEffect
+                openClippingId = null
+                if (closed && screen == Screen.STAND) screen = Screen.CLIPPINGS
             }
 
             // The native back gesture must navigate, never exit mid-flow — the
@@ -483,6 +496,11 @@ fun RiverApp(widgetRequest: WidgetRequest? = null, onWidgetRequestHandled: () ->
                 Screen.CLIPPINGS -> ClippingsScreen(
                     vm = clippingsVm,
                     paperGrain = settings.paperGrain,
+                    onOpen = { clip ->
+                        readerVm.openClipping(clip)
+                        openClippingId = clip.itemId
+                        screen = Screen.STAND
+                    },
                     onBack = { screen = Screen.STAND },
                 )
             }

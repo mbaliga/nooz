@@ -1333,8 +1333,10 @@ private fun YourDataSection(vm: SettingsViewModel) {
 }
 
 /**
- * About (owner's #16): Nooz is one of the mdhv.xyz apps. Point curious readers
- * at the studio and its siblings — quietly, no tracking, just links.
+ * About (owner's #16): who makes Nooz, its privacy policy, and its siblings —
+ * quietly, no tracking, just links. The maker and the site are the ones named to
+ * Google Play (docs/store/play-console.md), which wants both, and the policy,
+ * findable inside the app.
  */
 @Composable
 internal fun AboutSection() {
@@ -1345,8 +1347,11 @@ internal fun AboutSection() {
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onBackground,
     )
-    TextButton(onClick = { context.openLink("https://mdhv.xyz") }, contentPadding = PaddingValues(0.dp)) {
+    TextButton(onClick = { context.openLink(PUBLISHER_SITE) }, contentPadding = PaddingValues(0.dp)) {
         Text(stringResource(DesignR.string.settings_visit_studio))
+    }
+    TextButton(onClick = { context.openLink(PRIVACY_POLICY) }, contentPadding = PaddingValues(0.dp)) {
+        Text(stringResource(DesignR.string.settings_privacy_policy))
     }
     TextButton(
         onClick = { context.openLink("https://github.com/mbaliga/nooz") },
@@ -1408,6 +1413,9 @@ internal fun AboutTab(modifier: Modifier = Modifier) {
         AboutSection()
     }
 }
+
+internal const val PUBLISHER_SITE = "https://asystemofcells.com"
+internal const val PRIVACY_POLICY = "https://asystemofcells.com/nooz/privacy"
 
 private data class SisterApp(val name: String, val blurb: String, val url: String)
 
