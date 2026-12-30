@@ -29,9 +29,6 @@ enum class WidgetSize { TINY, SMALL, MEDIUM, LARGE }
 /** How many lines one list row may use: its title, and the meta line(s) under it. */
 data class RowLines(val title: Int, val meta: Int)
 
-/** How many lines the one-line summary gives the widget's name and what it says. */
-data class SummaryLines(val title: Int, val value: Int)
-
 /**
  * What a list widget's rows hold. Rows differ in height between the list
  * widgets, so each style has its own row shapes and its own breakpoints.
@@ -122,19 +119,8 @@ object WidgetSizing {
     const val MAX_ROWS = 5
 
     /**
-     * The summary's own shapes, smallest first. A strip too low for two lines keeps
-     * what the widget says and drops its name; a taller cell lets both wrap, so a
-     * long name or a translated one is whole at two cells wide.
-     */
-    val SUMMARIES = listOf(SummaryLines(0, 1), SummaryLines(1, 1), SummaryLines(1, 2), SummaryLines(2, 2), SummaryLines(2, 4))
-
-    /** The height one of [SUMMARIES] needs; the first is drawn at any height. */
-    fun summaryHeight(lines: SummaryLines, fontScale: Float = 1f): Float =
-        if (lines == SUMMARIES.first()) TINY_DP else TINY_PADDING + (lines.title * LINE_SMALL + lines.value * LINE_BODY) * fontScale
-
-    /**
      * The rows a list shows at each size, and the lines each may use. The
-     * health summary row takes two meta lines so its counts are never cut;
+     * health summary row takes three meta lines so its counts are never cut;
      * a health source row takes two so its state and its last attempt both show.
      */
     fun rows(style: ListStyle, size: WidgetSize): List<RowLines> = when (size) {
@@ -148,12 +134,12 @@ object WidgetSizing {
         WidgetSize.MEDIUM -> when (style) {
             ListStyle.ITEMS -> List(3) { RowLines(1, 1) }
             ListStyle.EVENTS -> List(3) { RowLines(2, 0) }
-            ListStyle.HEALTH -> listOf(RowLines(2, 2), RowLines(1, 2))
+            ListStyle.HEALTH -> listOf(RowLines(2, 3), RowLines(1, 2))
         }
         WidgetSize.LARGE -> when (style) {
             ListStyle.ITEMS -> List(4) { RowLines(2, 1) }
             ListStyle.EVENTS -> List(5) { RowLines(2, 0) }
-            ListStyle.HEALTH -> listOf(RowLines(2, 2)) + List(3) { RowLines(1, 2) }
+            ListStyle.HEALTH -> listOf(RowLines(2, 3)) + List(3) { RowLines(1, 2) }
         }
     }
 
@@ -178,6 +164,10 @@ object WidgetSizing {
 
     /** Footer lines: a list's end-of-list mark may wrap; the others hold only an "as of" time. */
     fun footerLines(template: WidgetTemplate): Int = if (template == WidgetTemplate.LIST) 2 else 1
+
+    /** The same for one list: health's wide footer is one short line, which leaves its counts a third. */
+    fun listFooterLines(style: ListStyle, size: WidgetSize): Int =
+        if (style == ListStyle.HEALTH && size > WidgetSize.SMALL) 1 else footerLines(WidgetTemplate.LIST)
 
     /** One row's height: its text plus padding, never under the 48dp touch target. */
     fun rowHeight(row: RowLines, fontScale: Float = 1f): Float =
@@ -208,7 +198,7 @@ object WidgetSizing {
         val body = when (template) {
             WidgetTemplate.LIST ->
                 rows(style, size).sumOf { rowHeight(it, fontScale).toDouble() }.toFloat() +
-                    LIST_FOOTER_GAP + text(footerLines(template), LINE_SMALL)
+                    LIST_FOOTER_GAP + text(listFooterLines(style, size), LINE_SMALL)
             WidgetTemplate.STAT ->
                 GAP + text(1, if (size == WidgetSize.SMALL) LINE_VALUE_SMALL else LINE_VALUE) + text(2, LINE_SMALL) +
                     caption + GAP + text(footerLines(template), LINE_SMALL)

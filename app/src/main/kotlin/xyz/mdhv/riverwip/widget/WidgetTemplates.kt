@@ -9,7 +9,12 @@ import android.widget.RemoteViews
 import xyz.mdhv.riverwip.R
 import xyz.mdhv.riverwip.design.R as DesignR
 import xyz.mdhv.riverwip.model.ListStyle
-import xyz.mdhv.riverwip.model.SummaryLines
+import xyz.mdhv.riverwip.model.NarrowFit
+import xyz.mdhv.riverwip.model.RowLines
+import xyz.mdhv.riverwip.model.SummaryFit
+import xyz.mdhv.riverwip.model.SummaryText
+import xyz.mdhv.riverwip.model.TextFit
+import xyz.mdhv.riverwip.model.WidgetFit
 import xyz.mdhv.riverwip.model.WidgetSize
 import xyz.mdhv.riverwip.model.WidgetSizing
 import xyz.mdhv.riverwip.model.WidgetTemplate
@@ -40,7 +45,7 @@ internal class Frame(
     val open: PendingIntent,
     /** What that tap does, said after everything the widget shows ("Opens the Stand"). */
     val action: CharSequence,
-    /** The single line shown at [WidgetSize.TINY]. */
+    /** What [WidgetSize.TINY] says under the name. */
     val summary: CharSequence,
     /**
      * Replaces the body when there is nothing to show: empty, off, not yet
@@ -49,6 +54,14 @@ internal class Frame(
     val message: CharSequence? = null,
     /** [message] in a few words, drawn in its place where there are only a few cells; TalkBack still says all of it. */
     val brief: CharSequence? = null,
+    /** [summary] in a few words, read under the name, and in a few that make sense without it (see [SummaryText]). */
+    val summaryTerse: CharSequence? = null,
+    val summaryAlone: CharSequence? = null,
+    val summaryStandsAlone: Boolean = false,
+    /** [summary] is a headline, which may end in "…". */
+    val summaryOpen: Boolean = false,
+    /** Two cells wide, [aside] may give way to the rest unless what is shown would mislead without it. */
+    val asideNeeded: Boolean = false,
 )
 
 internal class Row(
@@ -59,6 +72,9 @@ internal class Row(
     /** Null for rows that are not their own tap target. */
     val tap: PendingIntent? = null,
     val description: CharSequence,
+    /** Two cells wide: the title with the lead in it, or in fewer words, and the meta without its time. */
+    val narrowTitle: CharSequence? = null,
+    val narrowMeta: CharSequence? = null,
 )
 
 internal class ListSpec(
@@ -68,6 +84,8 @@ internal class ListSpec(
     val style: ListStyle = ListStyle.ITEMS,
     /** Per size: the end-of-list mark, an attribution, an "as of" time, the overflow count. */
     val footer: (WidgetSize) -> CharSequence? = { null },
+    /** The footer two cells wide, where it says less than [footer]. */
+    val narrowFooter: CharSequence? = null,
 )
 
 internal class Stat(val value: CharSequence, val label: CharSequence)
@@ -129,16 +147,16 @@ internal object WidgetTemplates {
     private const val PICTURE_HEIGHT_DP = 104f
 
     fun list(context: Context, spec: ListSpec): RemoteViews =
-        sized(context, WidgetTemplate.LIST, spec.style, spec.frame) { size, titleLines ->
+        sized(context, WidgetTemplate.LIST, spec.style, spec.frame, narrow = { scale -> narrowList(spec, scale) }) { size, fit ->
             val layout = when (size) {
                 WidgetSize.SMALL -> R.layout.widget_list_small
                 WidgetSize.MEDIUM -> R.layout.widget_list_medium
                 else -> R.layout.widget_list_large
             }
             RemoteViews(context.packageName, layout).apply {
-                val speech = bindFrame(spec.frame, size, titleLines)
+                val speech = bindFrame(spec.frame, size, fit)
                 val inMessage = spec.frame.message != null
-                val shapes = WidgetSizing.rows(spec.style, size)
+                val shapes = fit?.let { listOf(RowLines(it.rowTitle, it.rowMeta)) } ?: wideRows(context, spec, size)
                 val shown = if (inMessage) 0 else shapes.size.coerceAtMost(spec.rows.size)
                 setViewVisibility(R.id.widget_rows, if (inMessage) View.GONE else View.VISIBLE)
                 // Every slot the layout has: those past what this size shows are hidden.
@@ -154,36 +172,42 @@ internal object WidgetTemplates {
                     }
                     val row = spec.rows[i]
                     setViewVisibility(ROW_IDS[i], View.VISIBLE)
-                    setTextViewText(ROW_TITLE_IDS[i], row.title)
+                    // A sentence too long for its lines gives way to its few words, and its room to the counts under it.
+                    val terse = fit != null || (i == 0 && shapes[i] != WidgetSizing.rows(spec.style, size)[i])
+                    setTextViewText(ROW_TITLE_IDS[i], row.narrowTitle.takeIf { terse } ?: row.title)
                     setInt(ROW_TITLE_IDS[i], "setMaxLines", shapes[i].title)
                     if (shapes[i].meta > 0) {
-                        setOptionalText(ROW_META_IDS[i], row.meta)
+                        setOptionalText(ROW_META_IDS[i], row.narrowMeta.takeIf { fit != null } ?: row.meta)
                         setInt(ROW_META_IDS[i], "setMaxLines", shapes[i].meta)
                     } else {
                         setViewVisibility(ROW_META_IDS[i], View.GONE)
                     }
-                    setOptionalText(ROW_LEAD_IDS[i], row.lead)
+                    setOptionalText(ROW_LEAD_IDS[i], row.lead.takeIf { fit == null || row.narrowTitle == null })
                     // Rows are their own focus targets, so each says itself.
                     setContentDescription(ROW_IDS[i], row.description)
                     // A row with no target of its own falls through to the widget's.
                     setOnClickPendingIntent(ROW_IDS[i], row.tap ?: spec.frame.open)
                 }
                 val footer = if (inMessage) null else spec.footer(size)
-                setOptionalText(R.id.widget_footer, footer)
+                setOptionalText(R.id.widget_footer, if (fit != null && footer != null) spec.narrowFooter ?: footer else footer)
+                setInt(R.id.widget_footer, "setMaxLines", (fit?.footer ?: WidgetSizing.listFooterLines(spec.style, size)).coerceAtLeast(1))
                 speech += footer
                 describe(context, speech, spec.frame.action)
             }
         }
 
     fun stat(context: Context, spec: StatSpec): RemoteViews =
-        sized(context, WidgetTemplate.STAT, ListStyle.ITEMS, spec.frame) { size, titleLines ->
+        sized(
+            context, WidgetTemplate.STAT, ListStyle.ITEMS, spec.frame,
+            narrow = { scale -> WidgetFit.narrowFigure(WidgetTemplate.STAT, spec.frame.title, spec.frame.aside, spec.caption(WidgetSize.SMALL), spec.footer, scale) },
+        ) { size, fit ->
             val (layout, columns) = when (size) {
                 WidgetSize.SMALL -> R.layout.widget_stat_small to 1
                 WidgetSize.MEDIUM -> R.layout.widget_stat_medium to 2
                 else -> R.layout.widget_stat_large to 3
             }
             RemoteViews(context.packageName, layout).apply {
-                val speech = bindFrame(spec.frame, size, titleLines)
+                val speech = bindFrame(spec.frame, size, fit)
                 val inMessage = spec.frame.message != null
                 setViewVisibility(R.id.widget_stats, if (inMessage) View.GONE else View.VISIBLE)
                 for (i in 0 until columns) {
@@ -200,7 +224,8 @@ internal object WidgetTemplates {
                 val caption = if (inMessage) null else spec.caption(size)
                 setOptionalText(R.id.widget_caption, caption)
                 speech += caption
-                setOptionalText(R.id.widget_footer, spec.footer)
+                bindFigureLines(fit)
+                setOptionalText(R.id.widget_footer, spec.footer.takeIf { fit == null || fit.footer > 0 })
                 speech += spec.footer
                 describe(context, speech, spec.frame.action)
             }
@@ -211,14 +236,17 @@ internal object WidgetTemplates {
         // carries two bitmaps rather than three.
         val pictures = HashMap<Boolean, Bitmap>()
         val (w, h) = picturePixels(context)
-        return sized(context, WidgetTemplate.IMAGE, ListStyle.ITEMS, spec.frame) { size, titleLines ->
+        return sized(
+            context, WidgetTemplate.IMAGE, ListStyle.ITEMS, spec.frame,
+            narrow = { scale -> WidgetFit.narrowFigure(WidgetTemplate.IMAGE, spec.frame.title, spec.frame.aside, spec.caption, spec.footer, scale) },
+        ) { size, fit ->
             val layout = when (size) {
                 WidgetSize.SMALL -> R.layout.widget_image_small
                 WidgetSize.MEDIUM -> R.layout.widget_image_medium
                 else -> R.layout.widget_image_large
             }
             RemoteViews(context.packageName, layout).apply {
-                val speech = bindFrame(spec.frame, size, titleLines)
+                val speech = bindFrame(spec.frame, size, fit)
                 val draw = spec.draw
                 if (spec.frame.message != null || draw == null) {
                     setViewVisibility(R.id.widget_picture, View.GONE)
@@ -241,8 +269,9 @@ internal object WidgetTemplates {
                     }
                     setOptionalText(R.id.widget_caption, spec.caption)
                     speech += spec.caption
+                    bindFigureLines(fit)
                 }
-                setOptionalText(R.id.widget_footer, spec.footer)
+                setOptionalText(R.id.widget_footer, spec.footer.takeIf { fit == null || fit.footer > 0 })
                 speech += spec.footer
                 describe(context, speech, spec.frame.action)
             }
@@ -260,50 +289,104 @@ internal object WidgetTemplates {
         return (PICTURE_WIDTH_DP * density).toInt().coerceAtLeast(1) to (PICTURE_HEIGHT_DP * density).toInt().coerceAtLeast(1)
     }
 
+    /** The rows of a wide list: health gives a sentence that would be cut its few words, and its counts one line more. */
+    private fun wideRows(context: Context, spec: ListSpec, size: WidgetSize): List<RowLines> {
+        val rows = WidgetSizing.rows(spec.style, size)
+        val first = spec.rows.firstOrNull()
+        if (spec.style != ListStyle.HEALTH || first?.narrowTitle == null) return rows
+        if (TextFit.lines(first.title, 14f, WidgetFit.WIDE_TEXT, fontScale(context)) <= rows[0].title) return rows
+        return listOf(RowLines(1, rows[0].meta + 1)) + rows.drop(1)
+    }
+
+    private fun narrowList(spec: ListSpec, scale: Float): List<NarrowFit> {
+        val row = spec.rows.firstOrNull() ?: return emptyList()
+        val name = spec.frame.title
+        val footer = spec.narrowFooter ?: spec.footer(WidgetSize.SMALL)
+        return when (spec.style) {
+            ListStyle.HEALTH -> WidgetFit.narrowHealth(name, row.narrowTitle ?: row.title, row.meta, footer.orEmpty(), scale)
+            ListStyle.EVENTS -> WidgetFit.narrowRow(name, spec.frame.aside, spec.frame.asideNeeded, footer, false, listOf(3, 5), scale)
+            ListStyle.ITEMS -> WidgetFit.narrowRow(name, spec.frame.aside, spec.frame.asideNeeded, footer, row.meta != null, listOf(2, 3, 5), scale)
+        }
+    }
+
+    private fun fontScale(context: Context): Float = context.resources.configuration.fontScale.takeIf { it > 0f } ?: 1f
+
     private fun sized(
         context: Context,
         template: WidgetTemplate,
         style: ListStyle,
         frame: Frame,
-        build: (size: WidgetSize, titleLines: Int) -> RemoteViews,
+        /** The small layout two cells wide, at each height it is offered. */
+        narrow: (fontScale: Float) -> List<NarrowFit>,
+        build: (size: WidgetSize, fit: NarrowFit?) -> RemoteViews,
     ): RemoteViews {
         // The reader's font size moves every breakpoint, so a larger font gets
         // a roomier layout's worth of height before it gets that layout.
-        val fontScale = context.resources.configuration.fontScale.takeIf { it > 0f } ?: 1f
+        val fontScale = fontScale(context)
+        val points = WidgetSizing.breakpoints(template, style, fontScale).associateBy { it.size }
         val views = LinkedHashMap<SizeF, RemoteViews>()
-        for (lines in WidgetSizing.SUMMARIES) {
-            val width = if (lines.value > 1) WidgetSizing.NARROW_DP else WidgetSizing.TINY_DP
-            views[SizeF(width, WidgetSizing.summaryHeight(lines, fontScale))] = tiny(context, frame, lines)
+        val small = points.getValue(WidgetSize.SMALL)
+        // Only a message to show: the layout as it is, with room for the whole name.
+        val fits = if (frame.message != null) emptyList() else narrow(fontScale)
+        if (fits.isEmpty()) views[SizeF(small.widthDp, small.heightDp)] = build(WidgetSize.SMALL, null)
+        for (fit in fits) views[SizeF(WidgetSizing.NARROW_DP, fit.heightDp)] = build(WidgetSize.SMALL, fit)
+        val medium = points.getValue(WidgetSize.MEDIUM)
+        if (small.heightDp < medium.heightDp) views[SizeF(WidgetSizing.WIDE_DP, small.heightDp)] = build(WidgetSize.SMALL, null)
+        for (size in listOf(WidgetSize.MEDIUM, WidgetSize.LARGE)) {
+            val point = points.getValue(size)
+            views[SizeF(point.widthDp, point.heightDp)] = build(size, null)
         }
-        for (point in WidgetSizing.breakpoints(template, style, fontScale)) {
-            if (point.size == WidgetSize.TINY) continue
-            views[SizeF(point.widthDp, point.heightDp)] = build(point.size, 1)
-            // Two cells wide is too narrow for the longer names, so one line taller the name may wrap.
-            if (point.size == WidgetSize.SMALL) {
-                views[SizeF(point.widthDp, point.heightDp + WidgetSizing.LINE_SMALL * fontScale)] = build(point.size, 2)
+        // The summary covers what is lower than the lowest of those, at either width.
+        for (wide in listOf(false, true)) {
+            val width = if (wide) WidgetSizing.WIDE_DP else WidgetSizing.NARROW_DP
+            val lowest = views.keys.filter { it.width == width }.minOf { it.height }
+            for (height in WidgetFit.summaryHeights(wide, fontScale).filter { it < lowest }) {
+                views[SizeF(if (!wide && height == WidgetSizing.TINY_DP) WidgetSizing.TINY_DP else width, height)] = tiny(context, frame, wide, height, fontScale)
             }
         }
         return RemoteViews(views)
     }
 
-    private fun tiny(context: Context, frame: Frame, lines: SummaryLines): RemoteViews =
-        RemoteViews(context.packageName, R.layout.widget_tiny).apply {
+    private fun tiny(context: Context, frame: Frame, wide: Boolean, heightDp: Float, fontScale: Float): RemoteViews {
+        val full = frame.brief ?: frame.message ?: frame.summary
+        val text = if (frame.message != null) SummaryText(frame.title, full, standsAlone = true)
+        else SummaryText(frame.title, full, frame.summaryTerse, frame.summaryAlone, frame.summaryStandsAlone, frame.summaryOpen)
+        val fit = WidgetFit.summary(text, wide, heightDp, fontScale)
+        val words = when {
+            fit.words == SummaryFit.Words.FULL -> full
+            fit.nameLines > 0 -> text.terse ?: full
+            else -> text.alone ?: full
+        }
+        return RemoteViews(context.packageName, R.layout.widget_tiny).apply {
             setTextViewText(R.id.widget_title, frame.title)
-            setViewVisibility(R.id.widget_title, if (lines.title > 0) View.VISIBLE else View.GONE)
-            setInt(R.id.widget_title, "setMaxLines", lines.title.coerceAtLeast(1))
-            setTextViewText(R.id.widget_value, frame.brief ?: frame.message ?: frame.summary)
-            setInt(R.id.widget_value, "setMaxLines", lines.value)
+            setViewVisibility(R.id.widget_title, if (fit.nameLines > 0) View.VISIBLE else View.GONE)
+            setInt(R.id.widget_title, "setMaxLines", fit.nameLines.coerceAtLeast(1))
+            setTextViewText(R.id.widget_value, words)
+            setInt(R.id.widget_value, "setMaxLines", fit.textLines.coerceAtLeast(1))
             setOnClickPendingIntent(android.R.id.background, frame.open)
             describe(context, mutableListOf(frame.title, frame.message ?: frame.summary), frame.action)
         }
+    }
+
+    /** The lines a narrow number or picture gives its counts and its "as of"; other sizes keep the layout's own. */
+    private fun RemoteViews.bindFigureLines(fit: NarrowFit?) {
+        if (fit == null) return
+        setInt(R.id.widget_caption, "setMaxLines", fit.caption.coerceAtLeast(1))
+        setInt(R.id.widget_footer, "setMaxLines", fit.footer.coerceAtLeast(1))
+    }
 
     /** Binds the title, the aside and the message, and returns them as the start of what TalkBack says. */
-    private fun RemoteViews.bindFrame(frame: Frame, size: WidgetSize, titleLines: Int): MutableList<CharSequence?> {
+    private fun RemoteViews.bindFrame(frame: Frame, size: WidgetSize, fit: NarrowFit?): MutableList<CharSequence?> {
         val small = size == WidgetSize.SMALL
         setTextViewText(R.id.widget_title, frame.title)
         // With only a message to show, there is always room for the name to wrap.
-        setInt(R.id.widget_title, "setMaxLines", if (small && frame.message != null) 3 else titleLines)
-        setOptionalText(R.id.widget_aside, frame.aside)
+        setInt(R.id.widget_title, "setMaxLines", if (small && frame.message != null) 3 else fit?.name ?: 1)
+        // Two cells wide there is no room beside the name, so the note goes under it, or gives way.
+        setOptionalText(R.id.widget_aside, frame.aside.takeIf { fit == null })
+        if (small) {
+            setOptionalText(R.id.widget_note, frame.aside.takeIf { (fit?.aside ?: 0) > 0 })
+            setInt(R.id.widget_note, "setMaxLines", (fit?.aside ?: 1).coerceAtLeast(1))
+        }
         setOptionalText(R.id.widget_message, if (small) frame.brief ?: frame.message else frame.message)
         setOnClickPendingIntent(android.R.id.background, frame.open)
         return mutableListOf(frame.title, frame.aside, frame.message)
