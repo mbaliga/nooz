@@ -120,7 +120,7 @@ object WidgetSizing {
 
     /**
      * The rows a list shows at each size, and the lines each may use. The
-     * health summary row takes two meta lines so its counts are never cut;
+     * health summary row takes three meta lines so its counts are never cut;
      * a health source row takes two so its state and its last attempt both show.
      */
     fun rows(style: ListStyle, size: WidgetSize): List<RowLines> = when (size) {
@@ -134,12 +134,12 @@ object WidgetSizing {
         WidgetSize.MEDIUM -> when (style) {
             ListStyle.ITEMS -> List(3) { RowLines(1, 1) }
             ListStyle.EVENTS -> List(3) { RowLines(2, 0) }
-            ListStyle.HEALTH -> listOf(RowLines(2, 2), RowLines(1, 2))
+            ListStyle.HEALTH -> listOf(RowLines(2, 3), RowLines(1, 2))
         }
         WidgetSize.LARGE -> when (style) {
             ListStyle.ITEMS -> List(4) { RowLines(2, 1) }
             ListStyle.EVENTS -> List(5) { RowLines(2, 0) }
-            ListStyle.HEALTH -> listOf(RowLines(2, 2)) + List(3) { RowLines(1, 2) }
+            ListStyle.HEALTH -> listOf(RowLines(2, 3)) + List(3) { RowLines(1, 2) }
         }
     }
 
@@ -164,6 +164,10 @@ object WidgetSizing {
 
     /** Footer lines: a list's end-of-list mark may wrap; the others hold only an "as of" time. */
     fun footerLines(template: WidgetTemplate): Int = if (template == WidgetTemplate.LIST) 2 else 1
+
+    /** The same for one list: health's wide footer is one short line, which leaves its counts a third. */
+    fun listFooterLines(style: ListStyle, size: WidgetSize): Int =
+        if (style == ListStyle.HEALTH && size > WidgetSize.SMALL) 1 else footerLines(WidgetTemplate.LIST)
 
     /** One row's height: its text plus padding, never under the 48dp touch target. */
     fun rowHeight(row: RowLines, fontScale: Float = 1f): Float =
@@ -194,7 +198,7 @@ object WidgetSizing {
         val body = when (template) {
             WidgetTemplate.LIST ->
                 rows(style, size).sumOf { rowHeight(it, fontScale).toDouble() }.toFloat() +
-                    LIST_FOOTER_GAP + text(footerLines(template), LINE_SMALL)
+                    LIST_FOOTER_GAP + text(listFooterLines(style, size), LINE_SMALL)
             WidgetTemplate.STAT ->
                 GAP + text(1, if (size == WidgetSize.SMALL) LINE_VALUE_SMALL else LINE_VALUE) + text(2, LINE_SMALL) +
                     caption + GAP + text(footerLines(template), LINE_SMALL)

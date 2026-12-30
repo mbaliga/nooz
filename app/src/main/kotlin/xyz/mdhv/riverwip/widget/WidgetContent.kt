@@ -80,6 +80,7 @@ internal object WidgetContent {
             action = words.s(DesignR.string.list_open_sources),
             summary = message,
             message = message,
+            brief = words.s(DesignR.string.list_add_sources),
         )
     }
 
@@ -141,10 +142,15 @@ internal object WidgetContent {
             title = title,
             // An earlier week is labelled as one; this week needs no label beyond the title.
             aside = weekOf,
+            asideNeeded = true,
             open = WidgetLinks.open(context, id, 0, WidgetDestination.CROSS_SECTION),
             action = openRegionTopics(words),
             // The one-line summary keeps the week's label too, so an earlier week never reads as this one.
             summary = weekOf?.let { words.pair(it, totals) } ?: totals,
+            summaryStandsAlone = true,
+            summaryAlone = listOf(DesignR.string.contrast_flowed to river.flowed, DesignR.string.contrast_read to river.read)
+                .joinToString(" · ") { (label, n) -> words.s(DesignR.string.widget_health_count, words.s(label), n) }
+                .let { counts -> weekOf?.let { words.pair(it, counts) } ?: counts },
         )
         return WidgetTemplates.image(
             context,
@@ -181,19 +187,21 @@ internal object WidgetContent {
         }
         val listRows = rows.mapIndexed { i, row ->
             val headline = words.isolate(row.title)
-            val meta = listOfNotNull(row.sourceTitle.takeIf { it.isNotBlank() }?.let(words::isolate), words.stamp(row.publishedAt))
-                .joinToString(" · ")
+            // The time first: a long source name may end in "…", a time may not.
+            val source = row.sourceTitle.takeIf { it.isNotBlank() }?.let(words::isolate)
+            val meta = listOfNotNull(words.stamp(row.publishedAt), source).joinToString(" · ")
             Row(
                 title = headline,
                 meta = meta,
                 tap = WidgetLinks.open(context, id, i + 1, WidgetDestination.ITEM, row.itemId),
                 description = words.pair(headline, meta),
+                narrowMeta = source,
             )
         }
         return WidgetTemplates.list(
             context,
             ListSpec(
-                frame = Frame(title, null, open, action, summary = listRows.first().title),
+                frame = Frame(title, null, open, action, summary = listRows.first().title, summaryOpen = true),
                 rows = listRows,
                 style = ListStyle.ITEMS,
                 // The river has banks: every size ends with a mark saying how
@@ -223,6 +231,7 @@ internal object WidgetContent {
                     action = words.s(DesignR.string.settings_open_all),
                     summary = message,
                     message = message,
+                    brief = words.s(DesignR.string.settings_show_the_column),
                 )
                 WidgetTemplates.list(context, ListSpec(frame, emptyList(), ListStyle.EVENTS))
             }
@@ -236,7 +245,7 @@ internal object WidgetContent {
                 val rows = state.events.map { event ->
                     val year = event.year.toString()
                     val text = words.isolate(event.text)
-                    Row(title = text, lead = year, description = words.pair(year, text))
+                    Row(title = text, lead = year, description = words.pair(year, text), narrowTitle = "$year · $text")
                 }
                 val earlier = if (state.isToday) null else words.s(DesignR.string.widget_history_earlier, date)
                 // Wikipedia's text is CC BY-SA, so the credit is in view wherever an
@@ -255,10 +264,14 @@ internal object WidgetContent {
                             // no Wikipedia text: only the column's date, and for an earlier
                             // day's column, that it is an earlier day's.
                             summary = earlier ?: date,
+                            summaryTerse = words.day(state.date),
+                            asideNeeded = !state.isToday,
                         ),
                         rows = rows,
                         style = ListStyle.EVENTS,
                         footer = { footer },
+                        // Two cells wide the date is under the name, and the credit keeps its room.
+                        narrowFooter = TodayInHistoryRepository.ATTRIBUTION,
                     ),
                 )
             }
@@ -278,6 +291,7 @@ internal object WidgetContent {
         // Every state's word is its own rule ("No fetch in 48 hours"), because
         // the screen a tap opens shows no health rule of its own.
         val headline = words.s(DesignR.string.widget_health_summary, summary.fetchingNormally, words.sources(summary.enabled))
+        val terse = "${words.number(summary.fetchingNormally)} / ${words.sources(summary.enabled)}"
         val present = SourceHealthSummary.ATTENTION_ORDER.filter { summary.count(it) > 0 }
         val counts = present.joinToString(" · ") { "${glyph(it)} ${words.s(DesignR.string.widget_health_count, words.status(it), summary.count(it))}" }
         val spokenCounts = present.joinToString(", ") { words.s(DesignR.string.widget_health_count, words.status(it), summary.count(it)) }
@@ -287,6 +301,8 @@ internal object WidgetContent {
             meta = counts.ifEmpty { null },
             tap = open,
             description = if (spokenCounts.isEmpty()) headline else words.pair(headline, spokenCounts),
+            // With the counts under it, "8 / 12 sources" is enough where the sentence would be cut.
+            narrowTitle = terse.takeIf { counts.isNotEmpty() },
         )
         val sourceSlots = (WidgetSizing.MAX_ROWS - 1)
         val rest = summary.notNormal.take(sourceSlots).mapIndexed { i, row ->
@@ -307,7 +323,13 @@ internal object WidgetContent {
         return WidgetTemplates.list(
             context,
             ListSpec(
-                frame = Frame(title, null, open, words.s(DesignR.string.list_open_sources), headline),
+                frame = Frame(
+                    title, null, open, words.s(DesignR.string.list_open_sources), headline,
+                    summaryTerse = terse,
+                    summaryAlone = words.pair(title, "${words.number(summary.fetchingNormally)} / ${words.number(summary.enabled)}"),
+                    summaryStandsAlone = true,
+                ),
+                narrowFooter = asOf,
                 rows = listOf(first) + rest,
                 style = ListStyle.HEALTH,
                 footer = { size ->
@@ -337,7 +359,8 @@ internal object WidgetContent {
         val action = words.s(DesignR.string.list_open_clippings)
         if (count == 0) {
             val message = words.s(DesignR.string.clippings_empty_body)
-            val frame = Frame(title, null, open, action, words.s(DesignR.string.clippings_none_yet), message)
+            val none = words.s(DesignR.string.clippings_none_yet)
+            val frame = Frame(title, null, open, action, summary = none, message = message, brief = none)
             return WidgetTemplates.list(context, ListSpec(frame, emptyList()))
         }
         val countText = words.s(
@@ -346,21 +369,21 @@ internal object WidgetContent {
         )
         val rows = ClippingsModel.rows(repo.newestClippings(ROWS), ROWS).mapIndexed { i, clip ->
             val headline = words.isolate(clip.title)
-            val meta = listOfNotNull(
-                clip.sourceTitle?.takeIf { it.isNotBlank() }?.let(words::isolate),
-                words.s(DesignR.string.widget_clipped_on, words.day(clip.savedAt)),
-            ).joinToString(" · ")
+            val source = clip.sourceTitle?.takeIf { it.isNotBlank() }?.let(words::isolate)
+            val clipped = words.s(DesignR.string.widget_clipped_on, words.day(clip.savedAt))
+            val meta = listOfNotNull(clipped, source).joinToString(" · ")
             Row(
                 title = headline,
                 meta = meta,
                 tap = WidgetLinks.open(context, id, i + 1, WidgetDestination.CLIPPING, clip.itemId),
                 description = words.pair(headline, meta),
+                narrowMeta = source ?: clipped,
             )
         }
         return WidgetTemplates.list(
             context,
             ListSpec(
-                frame = Frame(title, countText, open, action, countText),
+                frame = Frame(title, countText, open, action, countText, summaryStandsAlone = true),
                 rows = rows,
                 style = ListStyle.ITEMS,
                 footer = { size ->
@@ -406,9 +429,14 @@ internal object WidgetContent {
                 frame = Frame(
                     title = title,
                     aside = weekOf,
+                    asideNeeded = true,
                     open = WidgetLinks.open(context, id, 0, WidgetDestination.CROSS_SECTION),
                     action = openRegionTopics(words),
                     summary = weekOf?.let { words.pair(it, tinyLine) } ?: tinyLine,
+                    summaryStandsAlone = true,
+                    summaryTerse = "$coverage · $sources".let { short -> weekOf?.let { words.pair(it, short) } ?: short },
+                    summaryAlone = words.pair(words.s(DesignR.string.cross_coverage), "${words.number(record.read)} / ${words.number(record.flowed)}")
+                        .let { short -> weekOf?.let { words.pair(it, short) } ?: short },
                 ),
                 stats = listOf(
                     Stat(coverage, words.s(DesignR.string.cross_coverage)),
@@ -462,6 +490,12 @@ private class Words(private val context: Context, val now: Long) {
 
     private fun format(skeleton: String, millis: Long): String =
         SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, skeleton), locale).format(Date(millis))
+
+    /** A bare count, in the reader's own digits. */
+    fun number(value: Int): String = NumberFormat.getIntegerInstance(locale).format(value.toLong())
+
+    /** A short date: "4 Nov". */
+    fun day(date: LocalDate): String = day(date.atStartOfDay(zone).toInstant().toEpochMilli())
 
     /** A short date: "4 Nov". */
     fun day(millis: Long): String = format("dMMM", millis)

@@ -52,6 +52,21 @@ headline; Today in History, only the column's date ("From 3 November…" for an 
 never Wikipedia text, because there is no room for the CC BY-SA credit; health, the summary;
 clippings, the count.
 
+Where a widget has only a message (no sources, no clippings, the column off), tiny and small
+draw it in a few words ("Add sources"); TalkBack still says all of it. Where
+the summary doesn't fit whole, tiny gives up the name, then says the same in fewer words
+("67% · 12 sources", or without the
+name "Coverage, 23 / 415", read of flowed); it doesn't cut a count or a date. Only a headline may end in "…".
+
+**Two cells wide** there is no room beside the name, so small is set for that width
+(`WidgetFit`, `:core:model`): the name wraps and stays whole, a note such as "Week of …" goes
+under it, a year joins its event, the end mark and the credit wrap, and what doesn't fit is
+left out whole (the "as of" time, then today's date, then a row's source). A note that
+corrects what is shown ("Week of …", an earlier day) is never left out. On rows, the time
+comes before the source, so a long source name is what ends in "…". Health says "8 / 12
+sources" where its sentence would be cut, and gives the counts the room. TalkBack says all
+of it at every size.
+
 ### Breakpoints: added up, not chosen
 
 The launcher picks a layout from a size map without asking the app, so each breakpoint is
@@ -74,11 +89,14 @@ At 1× font scale (dp, width × height; Android's own sizing table gives a portr
 
 | Template | Small | Medium | Large |
 | -------- | ----- | ------ | ----- |
-| list, items (headlines, clippings) | 110×158 | 250×218 | 250×330 |
-| list, events (Today in History) | 110×162 | 250×218 | 250×314 |
-| list, health | 110×214 | 250×214 | 250×334 |
-| stat (coverage) | 110×188 | 250×166 | 250×262 |
-| image (flowed and read) | 110×158 | 250×150 | 250×278 |
+| list, items (headlines, clippings) | 250×158 | 250×218 | 250×330 |
+| list, events (Today in History) | 250×162 | 250×218 | 250×314 |
+| list, health | 110 wide, see below | 250×214 | 250×334 |
+| stat (coverage) | 110 wide, see below | 250×166 | 250×262 |
+| image (flowed and read) | 110 wide, see below | 250×150 | 250×278 |
+
+Small two cells (110dp) wide has no fixed height: `WidgetFit` adds it up from the lines its
+own words take, and offers it at one to three heights.
 
 So on a typical phone in portrait, 2×2 gets small, 4×2 medium and 4×3 large; 2×1 and 4×1
 get tiny (`HomeWidgetsTest` pins this). The line heights are estimates from the fonts'

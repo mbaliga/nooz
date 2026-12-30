@@ -115,6 +115,8 @@ class WidgetLayoutBudgetTest {
                 assertLine(footer, WidgetSizing.LINE_SMALL, "footer")
             }
         }
+        // Two cells wide the header's note goes under the name, on lines the size of the name's.
+        for (template in WidgetTemplate.entries) assertLine(layout(name(template, WidgetSize.SMALL)).required("widget_note"), WidgetSizing.LINE_SMALL, "note")
         val tiny = layout("widget_tiny")
         assertEquals(WidgetSizing.TINY_PADDING, tiny.rootPadding(), 0.01f)
         assertLine(tiny.required("widget_title"), WidgetSizing.LINE_SMALL, "tiny title")
