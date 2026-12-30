@@ -224,7 +224,7 @@ internal object WidgetTemplates {
                 val caption = if (inMessage) null else spec.caption(size)
                 setOptionalText(R.id.widget_caption, caption)
                 speech += caption
-                bindFigureLines(fit)
+                bindFigureLines(WidgetTemplate.STAT, size, fit)
                 setOptionalText(R.id.widget_footer, spec.footer.takeIf { fit == null || fit.footer > 0 })
                 speech += spec.footer
                 describe(context, speech, spec.frame.action)
@@ -269,7 +269,7 @@ internal object WidgetTemplates {
                     }
                     setOptionalText(R.id.widget_caption, spec.caption)
                     speech += spec.caption
-                    bindFigureLines(fit)
+                    bindFigureLines(WidgetTemplate.IMAGE, size, fit)
                 }
                 setOptionalText(R.id.widget_footer, spec.footer.takeIf { fit == null || fit.footer > 0 })
                 speech += spec.footer
@@ -303,7 +303,7 @@ internal object WidgetTemplates {
         val name = spec.frame.title
         val footer = spec.narrowFooter ?: spec.footer(WidgetSize.SMALL)
         return when (spec.style) {
-            ListStyle.HEALTH -> WidgetFit.narrowHealth(name, row.narrowTitle ?: row.title, row.meta, footer.orEmpty(), scale)
+            ListStyle.HEALTH -> WidgetFit.narrowHealth(name, row.narrowTitle ?: row.title, row.meta, footer ?: "", scale)
             ListStyle.EVENTS -> WidgetFit.narrowRow(name, spec.frame.aside, spec.frame.asideNeeded, footer, false, listOf(3, 5), scale)
             ListStyle.ITEMS -> WidgetFit.narrowRow(name, spec.frame.aside, spec.frame.asideNeeded, footer, row.meta != null, listOf(2, 3, 5), scale)
         }
@@ -368,11 +368,10 @@ internal object WidgetTemplates {
         }
     }
 
-    /** The lines a narrow number or picture gives its counts and its "as of"; other sizes keep the layout's own. */
-    private fun RemoteViews.bindFigureLines(fit: NarrowFit?) {
-        if (fit == null) return
-        setInt(R.id.widget_caption, "setMaxLines", fit.caption.coerceAtLeast(1))
-        setInt(R.id.widget_footer, "setMaxLines", fit.footer.coerceAtLeast(1))
+    /** The lines a narrow number or picture gives its counts and its "as of", or the layout's own back: a launcher redraws in place. */
+    private fun RemoteViews.bindFigureLines(template: WidgetTemplate, size: WidgetSize, fit: NarrowFit?) {
+        setInt(R.id.widget_caption, "setMaxLines", (fit?.caption ?: WidgetSizing.captionLines(template, size)).coerceAtLeast(1))
+        setInt(R.id.widget_footer, "setMaxLines", (fit?.footer ?: WidgetSizing.footerLines(template)).coerceAtLeast(1))
     }
 
     /** Binds the title, the aside and the message, and returns them as the start of what TalkBack says. */
