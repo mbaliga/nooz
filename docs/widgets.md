@@ -52,6 +52,11 @@ headline; Today in History, only the column's date ("From 3 November…" for an 
 never Wikipedia text, because there is no room for the CC BY-SA credit; health, the summary;
 clippings, the count.
 
+Where a widget has only a message (no sources, no clippings, the column off), tiny and small
+draw it in a few words ("Add sources"); TalkBack still says all of it. The name wraps to two
+lines where there is height for it, and in a strip too low for two lines (a landscape row at
+1.5× text) tiny keeps what the widget says and drops the name (`WidgetSizing.SUMMARIES`).
+
 ### Breakpoints: added up, not chosen
 
 The launcher picks a layout from a size map without asking the app, so each breakpoint is

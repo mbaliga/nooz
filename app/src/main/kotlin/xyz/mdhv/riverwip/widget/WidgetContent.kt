@@ -80,6 +80,7 @@ internal object WidgetContent {
             action = words.s(DesignR.string.list_open_sources),
             summary = message,
             message = message,
+            brief = words.s(DesignR.string.list_add_sources),
         )
     }
 
@@ -223,6 +224,7 @@ internal object WidgetContent {
                     action = words.s(DesignR.string.settings_open_all),
                     summary = message,
                     message = message,
+                    brief = words.s(DesignR.string.settings_show_the_column),
                 )
                 WidgetTemplates.list(context, ListSpec(frame, emptyList(), ListStyle.EVENTS))
             }
@@ -337,7 +339,8 @@ internal object WidgetContent {
         val action = words.s(DesignR.string.list_open_clippings)
         if (count == 0) {
             val message = words.s(DesignR.string.clippings_empty_body)
-            val frame = Frame(title, null, open, action, words.s(DesignR.string.clippings_none_yet), message)
+            val none = words.s(DesignR.string.clippings_none_yet)
+            val frame = Frame(title, null, open, action, summary = none, message = message, brief = none)
             return WidgetTemplates.list(context, ListSpec(frame, emptyList()))
         }
         val countText = words.s(

@@ -9,6 +9,7 @@ import android.widget.RemoteViews
 import xyz.mdhv.riverwip.R
 import xyz.mdhv.riverwip.design.R as DesignR
 import xyz.mdhv.riverwip.model.ListStyle
+import xyz.mdhv.riverwip.model.SummaryLines
 import xyz.mdhv.riverwip.model.WidgetSize
 import xyz.mdhv.riverwip.model.WidgetSizing
 import xyz.mdhv.riverwip.model.WidgetTemplate
@@ -23,10 +24,11 @@ import xyz.mdhv.riverwip.model.WidgetTemplate
  * Each size's breakpoint is the height its layout needs at the reader's font
  * scale (WidgetSizing), so the launcher never picks a layout that cannot fit.
  *
- * What TalkBack says for a widget is built here, from exactly the text each
- * size shows, as it is bound: a clickable container's description replaces
- * its children's text for a screen reader, so a short one would hide the
- * numbers, the end-of-list mark and the "as of" time.
+ * What TalkBack says for a widget is built here, from the text each size
+ * shows (and all of a message shown in brief), as it is bound: a clickable
+ * container's description replaces its children's text for a screen reader,
+ * so a short one would hide the numbers, the end-of-list mark and the "as
+ * of" time.
  */
 
 /** What every template shares: its name, where a tap on it goes, and the one-line summary drawn below its minimum size. */
@@ -45,6 +47,8 @@ internal class Frame(
      * loaded, or an error, always in words.
      */
     val message: CharSequence? = null,
+    /** [message] in a few words, drawn in its place where there are only a few cells; TalkBack still says all of it. */
+    val brief: CharSequence? = null,
 )
 
 internal class Row(
@@ -125,14 +129,14 @@ internal object WidgetTemplates {
     private const val PICTURE_HEIGHT_DP = 104f
 
     fun list(context: Context, spec: ListSpec): RemoteViews =
-        sized(context, WidgetTemplate.LIST, spec.style, spec.frame) { size ->
+        sized(context, WidgetTemplate.LIST, spec.style, spec.frame) { size, titleLines ->
             val layout = when (size) {
                 WidgetSize.SMALL -> R.layout.widget_list_small
                 WidgetSize.MEDIUM -> R.layout.widget_list_medium
                 else -> R.layout.widget_list_large
             }
             RemoteViews(context.packageName, layout).apply {
-                val speech = bindFrame(spec.frame)
+                val speech = bindFrame(spec.frame, size, titleLines)
                 val inMessage = spec.frame.message != null
                 val shapes = WidgetSizing.rows(spec.style, size)
                 val shown = if (inMessage) 0 else shapes.size.coerceAtMost(spec.rows.size)
@@ -172,14 +176,14 @@ internal object WidgetTemplates {
         }
 
     fun stat(context: Context, spec: StatSpec): RemoteViews =
-        sized(context, WidgetTemplate.STAT, ListStyle.ITEMS, spec.frame) { size ->
+        sized(context, WidgetTemplate.STAT, ListStyle.ITEMS, spec.frame) { size, titleLines ->
             val (layout, columns) = when (size) {
                 WidgetSize.SMALL -> R.layout.widget_stat_small to 1
                 WidgetSize.MEDIUM -> R.layout.widget_stat_medium to 2
                 else -> R.layout.widget_stat_large to 3
             }
             RemoteViews(context.packageName, layout).apply {
-                val speech = bindFrame(spec.frame)
+                val speech = bindFrame(spec.frame, size, titleLines)
                 val inMessage = spec.frame.message != null
                 setViewVisibility(R.id.widget_stats, if (inMessage) View.GONE else View.VISIBLE)
                 for (i in 0 until columns) {
@@ -207,14 +211,14 @@ internal object WidgetTemplates {
         // carries two bitmaps rather than three.
         val pictures = HashMap<Boolean, Bitmap>()
         val (w, h) = picturePixels(context)
-        return sized(context, WidgetTemplate.IMAGE, ListStyle.ITEMS, spec.frame) { size ->
+        return sized(context, WidgetTemplate.IMAGE, ListStyle.ITEMS, spec.frame) { size, titleLines ->
             val layout = when (size) {
                 WidgetSize.SMALL -> R.layout.widget_image_small
                 WidgetSize.MEDIUM -> R.layout.widget_image_medium
                 else -> R.layout.widget_image_large
             }
             RemoteViews(context.packageName, layout).apply {
-                val speech = bindFrame(spec.frame)
+                val speech = bindFrame(spec.frame, size, titleLines)
                 val draw = spec.draw
                 if (spec.frame.message != null || draw == null) {
                     setViewVisibility(R.id.widget_picture, View.GONE)
@@ -261,33 +265,46 @@ internal object WidgetTemplates {
         template: WidgetTemplate,
         style: ListStyle,
         frame: Frame,
-        build: (WidgetSize) -> RemoteViews,
+        build: (size: WidgetSize, titleLines: Int) -> RemoteViews,
     ): RemoteViews {
         // The reader's font size moves every breakpoint, so a larger font gets
         // a roomier layout's worth of height before it gets that layout.
         val fontScale = context.resources.configuration.fontScale.takeIf { it > 0f } ?: 1f
-        return RemoteViews(
-            WidgetSizing.breakpoints(template, style, fontScale).associate { point ->
-                SizeF(point.widthDp, point.heightDp) to
-                    if (point.size == WidgetSize.TINY) tiny(context, frame) else build(point.size)
-            },
-        )
+        val views = LinkedHashMap<SizeF, RemoteViews>()
+        for (lines in WidgetSizing.SUMMARIES) {
+            val width = if (lines.value > 1) WidgetSizing.NARROW_DP else WidgetSizing.TINY_DP
+            views[SizeF(width, WidgetSizing.summaryHeight(lines, fontScale))] = tiny(context, frame, lines)
+        }
+        for (point in WidgetSizing.breakpoints(template, style, fontScale)) {
+            if (point.size == WidgetSize.TINY) continue
+            views[SizeF(point.widthDp, point.heightDp)] = build(point.size, 1)
+            // Two cells wide is too narrow for the longer names, so one line taller the name may wrap.
+            if (point.size == WidgetSize.SMALL) {
+                views[SizeF(point.widthDp, point.heightDp + WidgetSizing.LINE_SMALL * fontScale)] = build(point.size, 2)
+            }
+        }
+        return RemoteViews(views)
     }
 
-    private fun tiny(context: Context, frame: Frame): RemoteViews =
+    private fun tiny(context: Context, frame: Frame, lines: SummaryLines): RemoteViews =
         RemoteViews(context.packageName, R.layout.widget_tiny).apply {
-            val value = frame.message ?: frame.summary
             setTextViewText(R.id.widget_title, frame.title)
-            setTextViewText(R.id.widget_value, value)
+            setViewVisibility(R.id.widget_title, if (lines.title > 0) View.VISIBLE else View.GONE)
+            setInt(R.id.widget_title, "setMaxLines", lines.title.coerceAtLeast(1))
+            setTextViewText(R.id.widget_value, frame.brief ?: frame.message ?: frame.summary)
+            setInt(R.id.widget_value, "setMaxLines", lines.value)
             setOnClickPendingIntent(android.R.id.background, frame.open)
-            describe(context, mutableListOf(frame.title, value), frame.action)
+            describe(context, mutableListOf(frame.title, frame.message ?: frame.summary), frame.action)
         }
 
     /** Binds the title, the aside and the message, and returns them as the start of what TalkBack says. */
-    private fun RemoteViews.bindFrame(frame: Frame): MutableList<CharSequence?> {
+    private fun RemoteViews.bindFrame(frame: Frame, size: WidgetSize, titleLines: Int): MutableList<CharSequence?> {
+        val small = size == WidgetSize.SMALL
         setTextViewText(R.id.widget_title, frame.title)
+        // With only a message to show, there is always room for the name to wrap.
+        setInt(R.id.widget_title, "setMaxLines", if (small && frame.message != null) 2 else titleLines)
         setOptionalText(R.id.widget_aside, frame.aside)
-        setOptionalText(R.id.widget_message, frame.message)
+        setOptionalText(R.id.widget_message, if (small) frame.brief ?: frame.message else frame.message)
         setOnClickPendingIntent(android.R.id.background, frame.open)
         return mutableListOf(frame.title, frame.aside, frame.message)
     }

@@ -29,6 +29,9 @@ enum class WidgetSize { TINY, SMALL, MEDIUM, LARGE }
 /** How many lines one list row may use: its title, and the meta line(s) under it. */
 data class RowLines(val title: Int, val meta: Int)
 
+/** How many lines the one-line summary gives the widget's name and what it says. */
+data class SummaryLines(val title: Int, val value: Int)
+
 /**
  * What a list widget's rows hold. Rows differ in height between the list
  * widgets, so each style has its own row shapes and its own breakpoints.
@@ -117,6 +120,17 @@ object WidgetSizing {
 
     /** A list never shows more than five rows: a widget is a glance, not a feed. */
     const val MAX_ROWS = 5
+
+    /**
+     * The summary's own shapes, smallest first. A strip too low for two lines keeps
+     * what the widget says and drops its name; a taller cell lets both wrap, so a
+     * long name or a translated one is whole at two cells wide.
+     */
+    val SUMMARIES = listOf(SummaryLines(0, 1), SummaryLines(1, 1), SummaryLines(1, 2), SummaryLines(2, 2), SummaryLines(2, 4))
+
+    /** The height one of [SUMMARIES] needs; the first is drawn at any height. */
+    fun summaryHeight(lines: SummaryLines, fontScale: Float = 1f): Float =
+        if (lines == SUMMARIES.first()) TINY_DP else TINY_PADDING + (lines.title * LINE_SMALL + lines.value * LINE_BODY) * fontScale
 
     /**
      * The rows a list shows at each size, and the lines each may use. The

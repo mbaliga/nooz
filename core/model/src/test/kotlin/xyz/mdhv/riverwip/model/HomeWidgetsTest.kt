@@ -80,6 +80,20 @@ class HomeWidgetsTest {
         assertTrue(WidgetSizing.requiredHeight(WidgetTemplate.LIST, WidgetSize.TINY) <= 51f)
     }
 
+    @Test fun theSummarySaysMoreAsItGetsTallerAndNeverClips() {
+        fun at(height: Float, scale: Float) = WidgetSizing.SUMMARIES.last { WidgetSizing.summaryHeight(it, scale) <= height }
+        for (scale in listOf(1f, 1.5f, 2f)) {
+            val heights = WidgetSizing.SUMMARIES.map { WidgetSizing.summaryHeight(it, scale) }
+            assertEquals("smallest first at $scale", heights.sorted(), heights)
+        }
+        // A landscape row (51dp): the name and one line, or at 1.5x what the widget says alone.
+        assertEquals(SummaryLines(1, 1), at(51f, 1f))
+        assertEquals(SummaryLines(0, 1), at(51f, 1.5f))
+        // One portrait cell (102dp).
+        assertEquals(SummaryLines(2, 2), at(102f, 1f))
+        assertEquals(SummaryLines(1, 2), at(102f, 1.5f))
+    }
+
     @Test fun breakpointsAreTheSumOfTheLayoutsParts() {
         // Worked by hand from the layout XML, so a change to the arithmetic shows up here.
         // List, items, large: padding 24 + title 16 + four rows of (8 + 2x20 + 16) + 2 + two footer lines 32.
