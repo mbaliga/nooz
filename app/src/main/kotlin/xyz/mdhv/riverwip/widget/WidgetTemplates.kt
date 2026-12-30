@@ -302,7 +302,7 @@ internal object WidgetTemplates {
         val small = size == WidgetSize.SMALL
         setTextViewText(R.id.widget_title, frame.title)
         // With only a message to show, there is always room for the name to wrap.
-        setInt(R.id.widget_title, "setMaxLines", if (small && frame.message != null) 2 else titleLines)
+        setInt(R.id.widget_title, "setMaxLines", if (small && frame.message != null) 3 else titleLines)
         setOptionalText(R.id.widget_aside, frame.aside)
         setOptionalText(R.id.widget_message, if (small) frame.brief ?: frame.message else frame.message)
         setOnClickPendingIntent(android.R.id.background, frame.open)
