@@ -4,18 +4,27 @@ import kotlin.math.ceil
 
 /**
  * How many lines a text takes, estimated without a phone: an average letter is
- * a little over half its text size wide, a CJK one the full size, and words
- * wrap whole. Widgets use it to choose between two ways of saying a thing, or
+ * about half its text size wide (a little more in the serif the rows and the
+ * summary are set in, 14sp and up), a CJK one the full size, and words wrap
+ * whole. Widgets use it to choose between two ways of saying a thing, or
  * two orders of what to leave out, never to cut: if the estimate is short, the
  * TextView's own line limit and ellipsis still hold.
  */
 object TextFit {
-    private const val LETTER = 0.54f
+    private const val LETTER = 0.5f
+    private const val LETTER_SERIF = 0.54f
+    private const val WIDE_LETTER = 0.85f
+    private const val CAPITAL = 0.65f
+    private const val THIN = 0.28f
     private const val SPACE = 0.26f
 
-    private fun width(c: Char): Float = when {
+    private fun width(c: Char, sizeSp: Float): Float = when {
         c == ' ' -> SPACE
         c.code in 0x2E80..0xD7FF || c.code in 0xF900..0xFFEF -> 1f
+        c in "mwMW" -> WIDE_LETTER
+        c in "ijltf.,:;'/·|" -> THIN
+        c.isUpperCase() -> CAPITAL
+        sizeSp >= 14f -> LETTER_SERIF
         else -> LETTER
     }
 
@@ -26,7 +35,7 @@ object TextFit {
         var lines = 1
         var used = 0f
         for (word in text.trim().split(' ', '\n')) {
-            val long = word.sumOf { width(it).toDouble() }.toFloat()
+            val long = word.sumOf { width(it, sizeSp).toDouble() }.toFloat()
             val gap = if (used == 0f) 0f else SPACE
             when {
                 used + gap + long <= room -> used += gap + long
@@ -48,7 +57,7 @@ object TextFit {
     /** False when a word is wider than the line, so it would be broken in the middle. */
     fun wordsFit(text: CharSequence, sizeSp: Float, widthDp: Float, fontScale: Float = 1f): Boolean =
         text.trim().split(' ', '\n').all { word ->
-            word.any(::breaksAfterEveryLetter) || word.sumOf { width(it).toDouble() } <= widthDp / (sizeSp * fontScale)
+            word.any(::breaksAfterEveryLetter) || word.sumOf { width(it, sizeSp).toDouble() } <= widthDp / (sizeSp * fontScale)
         }
 }
 
@@ -89,10 +98,10 @@ data class NarrowFit(
  * least needed first; TalkBack still says all of them.
  */
 object WidgetFit {
-    /** What two cells leave for text on a common phone: 130dp less the padding. */
-    const val NARROW_TEXT = 104f
+    /** What two cells leave for text on a common phone: 130dp less the launcher's own margin and the padding. */
+    const val NARROW_TEXT = 92f
     /** The same at four cells, 250dp being the least the wide layouts take. */
-    const val WIDE_TEXT = 226f
+    const val WIDE_TEXT = 220f
 
     private const val SMALL = 12f
     private const val BODY = 14f

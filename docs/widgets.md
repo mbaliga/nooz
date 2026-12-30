@@ -55,7 +55,8 @@ clippings, the count.
 Where a widget has only a message (no sources, no clippings, the column off), tiny and small
 draw it in a few words ("Add sources"); TalkBack still says all of it. Where
 the summary doesn't fit whole, tiny gives up the name, then says the same in fewer words
-("67% · 12 sources"); it doesn't cut a count or a date. Only a headline may end in "…".
+("67% · 12 sources", or without the
+name "Coverage, 23 / 415", read of flowed); it doesn't cut a count or a date. Only a headline may end in "…".
 
 **Two cells wide** there is no room beside the name, so small is set for that width
 (`WidgetFit`, `:core:model`): the name wraps and stays whole, a note such as "Week of …" goes

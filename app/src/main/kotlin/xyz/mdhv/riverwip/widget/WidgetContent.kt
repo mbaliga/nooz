@@ -435,7 +435,7 @@ internal object WidgetContent {
                     summary = weekOf?.let { words.pair(it, tinyLine) } ?: tinyLine,
                     summaryStandsAlone = true,
                     summaryTerse = "$coverage · $sources".let { short -> weekOf?.let { words.pair(it, short) } ?: short },
-                    summaryAlone = words.pair(words.s(DesignR.string.cross_coverage), "$coverage · $sources")
+                    summaryAlone = words.pair(words.s(DesignR.string.cross_coverage), "${words.number(record.read)} / ${words.number(record.flowed)}")
                         .let { short -> weekOf?.let { words.pair(it, short) } ?: short },
                 ),
                 stats = listOf(

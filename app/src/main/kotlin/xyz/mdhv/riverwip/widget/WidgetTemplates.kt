@@ -84,7 +84,7 @@ internal class ListSpec(
     val style: ListStyle = ListStyle.ITEMS,
     /** Per size: the end-of-list mark, an attribution, an "as of" time, the overflow count. */
     val footer: (WidgetSize) -> CharSequence? = { null },
-    /** The footer two cells wide, where it says less than [footer]. */
+    /** The footer two cells wide and at a font size too large for all of it, where it says less than [footer]. */
     val narrowFooter: CharSequence? = null,
 )
 
@@ -189,8 +189,10 @@ internal object WidgetTemplates {
                     setOnClickPendingIntent(ROW_IDS[i], row.tap ?: spec.frame.open)
                 }
                 val footer = if (inMessage) null else spec.footer(size)
-                setOptionalText(R.id.widget_footer, if (fit != null && footer != null) spec.narrowFooter ?: footer else footer)
-                setInt(R.id.widget_footer, "setMaxLines", (fit?.footer ?: WidgetSizing.listFooterLines(spec.style, size)).coerceAtLeast(1))
+                val footerLines = WidgetSizing.listFooterLines(spec.style, size)
+                val shorter = footer != null && (fit != null || TextFit.lines(footer, 12f, WidgetFit.WIDE_TEXT, fontScale(context)) > footerLines)
+                setOptionalText(R.id.widget_footer, if (shorter) spec.narrowFooter ?: footer else footer)
+                setInt(R.id.widget_footer, "setMaxLines", (fit?.footer ?: footerLines).coerceAtLeast(1))
                 speech += footer
                 describe(context, speech, spec.frame.action)
             }
